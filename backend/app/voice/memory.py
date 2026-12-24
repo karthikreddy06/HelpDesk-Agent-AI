@@ -32,5 +32,10 @@ def resident_mb() -> float | None:
                 if line.startswith("VmRSS:"):
                     return round(int(line.split()[1]) / 1024.0, 1)
     except OSError:
+        pass
+    try:
+        import psutil
+
+        return round(psutil.Process().memory_info().rss / (1024 * 1024), 1)
+    except Exception:  # noqa: BLE001 - metric is optional
         return None
-    return None

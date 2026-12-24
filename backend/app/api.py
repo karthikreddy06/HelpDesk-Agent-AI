@@ -358,7 +358,7 @@ def create_app(
         settings = get_settings()
         if file is None:
             raise HTTPException(status_code=400, detail="No audio was received.")
-        data = await file.read()
+        data = await file.read(settings.voice_max_bytes + 1)
         if len(data) > settings.voice_max_bytes:
             raise HTTPException(status_code=413, detail="The audio file is too large.")
         return data, file.content_type
@@ -380,7 +380,7 @@ def create_app(
 
         try:
             data, content_type = await _read_upload(file)
-            return await _voice().transcribe(data, content_type)
+            return redact_pii(await _voice().transcribe(data, content_type))
         except HTTPException:
             raise
         except (AudioValidationError, STTError) as exc:
@@ -397,9 +397,15 @@ def create_app(
         """Speak already-sanitized text (used for replaying an assistant answer)."""
         from app.voice.tts import TTSError
 
+        if not request.session_id:
+            raise HTTPException(status_code=400, detail="A demo session is required for audio playback.")
+        try:
+            service.store.get(request.session_id)
+        except KeyError:
+            raise HTTPException(status_code=404, detail="Demo session not found.") from None
         safe_text = redact_text(request.text)
         try:
-            result = await _voice().speak(safe_text, session_id=request.session_id or "")
+            result = await _voice().speak(safe_text, session_id=request.session_id)
             return SpeakResponse(**result)
         except TTSError as exc:
             return _voice_error(exc)
@@ -411,13 +417,15 @@ def create_app(
             )
 
     @app.get("/api/voice/audio/{audio_id}")
-    async def voice_audio(audio_id: str):
+    async def voice_audio(audio_id: str, session_id: str | None = None):
         """Playable synthesized reply, held in memory for a short time only."""
-        from app.security.validation import validate_ticket_id  # noqa: F401  (kept for parity)
-
         record = _voice().store.get(audio_id)
-        if record is None:
+        if record is None or not session_id or record.session_id != session_id:
             raise HTTPException(status_code=404, detail="Audio not found or expired.")
+        try:
+            service.store.get(session_id)
+        except KeyError:
+            raise HTTPException(status_code=404, detail="Audio not found or expired.") from None
         return Response(
             content=record.data,
             media_type=record.media_type,

@@ -16,6 +16,7 @@ import time
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from urllib.parse import urlencode
 
 from app.config import get_settings
 from app.voice.audio import AudioValidationError, validate_audio
@@ -36,6 +37,7 @@ _NEGATIVE = re.compile(
     r"^\s*(?:no|nope|cancel|cancelled|canceled|stop|don't|do not|never mind|nevermind)\b",
     re.IGNORECASE,
 )
+_SPOKEN_EMPLOYEE_ID = re.compile(r"\b(?:e|he)\s+([0-9]{3,})(['’]?s)?\b", re.IGNORECASE)
 
 
 def spoken_confirmation_intent(transcript: str) -> str | None:
@@ -47,6 +49,13 @@ def spoken_confirmation_intent(transcript: str) -> str | None:
     if _AFFIRMATIVE.match(transcript):
         return "confirm"
     return None
+
+
+def normalize_spoken_employee_ids(transcript: str) -> str:
+    """Restore clearly spoken E-numbers before the existing classifier runs."""
+    return _SPOKEN_EMPLOYEE_ID.sub(
+        lambda match: "E" + match.group(1) + ("'s" if match.group(2) else ""), transcript
+    )
 
 
 @dataclass
@@ -187,7 +196,7 @@ class VoiceService:
         )
         return {
             "audio_id": record.audio_id,
-            "audio_url": f"/api/voice/audio/{record.audio_id}",
+            "audio_url": f"/api/voice/audio/{record.audio_id}?{urlencode({'session_id': session_id})}",
             "media_type": record.media_type,
             "format": record.format,
             "provider": result["provider"],
@@ -210,17 +219,20 @@ class VoiceService:
         started = time.time()
         transcription = await self.transcribe(data, content_type)
         transcript = transcription["transcript"]
+        message = normalize_spoken_employee_ids(transcript)
         intent = spoken_confirmation_intent(transcript)
         request = ChatRequest(
             session_id=session_id,
             employee_id=employee_id,
-            message=transcript,
+            message=message,
             # Honored only when this session already holds a pending ticket.
             confirmed=intent == "confirm",
         )
         response = await self.chat_service.chat(request)
         payload = response.model_dump()
         payload["transcript"] = transcript
+        if message != transcript:
+            payload["normalized_transcript"] = message
         payload["transcript_language"] = transcription["language"]
         payload["audio_seconds"] = transcription["audio_seconds"]
         payload["spoken_confirmation_intent"] = intent

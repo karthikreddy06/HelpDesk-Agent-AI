@@ -20,7 +20,11 @@ from app.voice.audio import (
     temporary_audio_file,
     validate_audio,
 )
-from app.voice.pipeline import VoiceService, spoken_confirmation_intent
+from app.voice.pipeline import (
+    VoiceService,
+    normalize_spoken_employee_ids,
+    spoken_confirmation_intent,
+)
 from app.voice.stt import SpeechToText, STTError
 from app.voice.tts import SpeechSynthesizer, TTSError, speech_safe_text
 from fastapi.testclient import TestClient
@@ -208,6 +212,13 @@ def test_spoken_confirmation_intent_detection():
     assert spoken_confirmation_intent("Yes, please go ahead and create it") == "confirm"
     assert spoken_confirmation_intent("no") == "cancel"
     assert spoken_confirmation_intent("cancel the ticket") == "cancel"
+
+
+def test_spoken_employee_id_normalization_is_narrow():
+    assert normalize_spoken_employee_ids("What is he 105 as leave balance?") == "What is E105 as leave balance?"
+    assert normalize_spoken_employee_ids("What is E 105's balance?") == "What is E105's balance?"
+    assert normalize_spoken_employee_ids("What does he 105s leave balance?") == "What does E105's leave balance?"
+    assert normalize_spoken_employee_ids("He has 105 days") == "He has 105 days"
     assert spoken_confirmation_intent("what is the annual leave policy") is None
     assert spoken_confirmation_intent("") is None
     # Negation wins even when an affirmative word follows.
@@ -440,8 +451,10 @@ def test_unknown_audio_id_returns_404():
 def test_speak_endpoint_redacts_pii_before_synthesis():
     runner = _RecordingRunner()
     app, _service, _voice_svc = _app_with_runner(runner, tts_provider="disabled")
-    response = TestClient(app).post(
-        "/api/voice/speak", json={"text": "Email person@example.com for details."}
+    client = TestClient(app)
+    session = client.post("/api/demo/session", json={}).json()["session_id"]
+    response = client.post(
+        "/api/voice/speak", json={"text": "Email person@example.com for details.", "session_id": session}
     )
     assert response.status_code == 503
     assert response.json()["detail"]["code"] == "tts_disabled"
@@ -452,9 +465,10 @@ def test_speak_endpoint_returns_real_audio_and_spoken_text_is_sanitized(tts_engi
     runner = _RecordingRunner()
     app, _service, _voice_svc = _app_with_runner(runner, tts=tts_engine)
     client = TestClient(app)
+    session = client.post("/api/demo/session", json={}).json()["session_id"]
     response = client.post(
         "/api/voice/speak",
-        json={"text": "Email person@example.com. [POL-HR-001#annual-leave-entitlement#0] E102 has 22 days."},
+        json={"text": "Email person@example.com. [POL-HR-001#annual-leave-entitlement#0] E102 has 22 days.", "session_id": session},
     )
     assert response.status_code == 200
     body = response.json()
@@ -463,6 +477,57 @@ def test_speak_endpoint_returns_real_audio_and_spoken_text_is_sanitized(tts_engi
     audio = client.get(body["audio_url"])
     assert audio.status_code == 200
     assert validate_audio(audio.content).duration_seconds > 0.2
+
+
+@requires_voice_models
+def test_audio_playback_requires_its_live_session(tts_engine):
+    app, _service, voice = _app_with_runner(_RecordingRunner(), tts=tts_engine)
+    client = TestClient(app)
+    owner = client.post("/api/demo/session", json={}).json()["session_id"]
+    other = client.post("/api/demo/session", json={}).json()["session_id"]
+    body = client.post("/api/voice/speak", json={"text": "Annual leave is 24 days.", "session_id": owner}).json()
+    url = body["audio_url"]
+    path = url.split("?", 1)[0]
+    assert client.get(path).status_code == 404
+    assert client.get(path, params={"session_id": other}).status_code == 404
+    assert client.get(url).status_code == 200
+    voice.store._items[body["audio_id"]].created_at -= voice.store.ttl_seconds + 1
+    assert client.get(url).status_code == 404
+
+
+def test_transcribe_endpoint_redacts_pii_before_returning_text():
+    class StubSTT:
+        async def transcribe(self, _samples, _rate):
+            return {"text": "Email person@example.com", "language": "en", "model": "stub", "provider": "stub"}
+
+    app, _service, _voice = _app_with_runner(_RecordingRunner(), stt=StubSTT())
+    response = TestClient(app).post(
+        "/api/voice/transcribe",
+        files={"file": ("q.wav", _wav_bytes(_tone(1.0)), "audio/wav")},
+    )
+    assert response.status_code == 200
+    assert "person@example.com" not in str(response.json())
+    assert "[REDACTED" in response.json()["transcript"]
+
+
+def test_spoken_employee_id_reaches_shared_agent_as_canonical_id():
+    class StubSTT:
+        async def transcribe(self, _samples, _rate):
+            return {"text": "What is he 105 as leave balance?", "language": "en", "model": "stub", "provider": "stub"}
+
+    runner = _RecordingRunner()
+    app, _service, _voice = _app_with_runner(runner, stt=StubSTT())
+    client = TestClient(app)
+    session = client.post("/api/demo/session", json={}).json()["session_id"]
+    response = client.post(
+        "/api/voice/chat",
+        files={"file": ("q.wav", _wav_bytes(_tone(1.0)), "audio/wav")},
+        data={"session_id": session, "speak_reply": "false"},
+    )
+    assert response.status_code == 200
+    assert response.json()["transcript"] == "What is he 105 as leave balance?"
+    assert response.json()["normalized_transcript"] == "What is E105 as leave balance?"
+    assert "E105" in runner.states[0]["message"]
 
 
 # --------------------------------------------------------------------------

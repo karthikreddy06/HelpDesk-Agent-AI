@@ -60,7 +60,7 @@ def _draft(text: str) -> dict | None:
         text,
         flags=re.IGNORECASE,
     ).strip()
-    cleaned = cleaned.strip(" .!")
+    cleaned = cleaned.strip(" ,.!:")
     if not cleaned or len(cleaned) < 3:
         return None
     subject = cleaned.splitlines()[0][:200]

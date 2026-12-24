@@ -45,6 +45,7 @@ phase4 = [
     "edge-tts>=1.1",
     "python-multipart>=0.0.9",
     "av<19",
+    "psutil>=5.9",
 ]
 test = [
     "pytest>=8.0",

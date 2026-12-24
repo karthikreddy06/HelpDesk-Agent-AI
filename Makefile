@@ -1,18 +1,21 @@
 PYTHON ?= python3
 VENV := .venv
 
-.PHONY: install test test-mcp lint init-db ingest api sample-qa compose-config compose-up compose-down compose-logs
+.PHONY: install test test-mcp test-voice lint init-db ingest api sample-qa voice-demo compose-config compose-up compose-down compose-logs
 
 install:
 	$(PYTHON) -m venv $(VENV)
 	$(VENV)/bin/pip install --upgrade pip
-	$(VENV)/bin/pip install -e '.[phase1,phase2,test]'
+	$(VENV)/bin/pip install -e '.[phase1,phase2,phase4,test]'
 
 test:
 	PYTHONPATH=backend $(VENV)/bin/python -m pytest backend/tests -q
 
 test-mcp:
 	PYTHONPATH=backend $(VENV)/bin/python -m pytest backend/tests/test_mcp_server.py -q
+
+test-voice:
+	PYTHONPATH=backend $(VENV)/bin/python -m pytest backend/tests/test_voice_phase4.py -q
 
 lint:
 	$(VENV)/bin/ruff check backend
@@ -32,6 +35,10 @@ api:
 MODEL ?= qwen2.5:0.5b
 sample-qa:
 	PYTHONPATH=backend $(VENV)/bin/python -m scripts.sample_qa --model $(MODEL) --out docs/SAMPLE_QA_PHASE3.md
+
+VOICE_MODEL ?= qwen2.5:3b
+voice-demo:
+	PYTHONPATH=backend $(VENV)/bin/python -m scripts.voice_demo --model $(VOICE_MODEL)
 
 compose-config:
 	docker compose --env-file .env config

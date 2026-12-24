@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import secrets
 import shutil
 import sys
@@ -91,6 +92,7 @@ def main() -> int:
 
 
 def _run(args) -> int:
+    import psycopg
     from embedded_postgres import get_server
 
     workdir = Path(tempfile.mkdtemp(prefix="voice-demo-"))
@@ -115,6 +117,12 @@ def _run(args) -> int:
         "postgresql://postgres:@", f"postgresql://helpdesk_app:{app_password}@"
     )
 
+    def ticket_count() -> int:
+        with psycopg.connect(super_dsn) as conn:
+            return conn.execute("SELECT count(*) FROM tickets").fetchone()[0]
+
+    baseline_tickets = ticket_count()
+
     qdrant_path = workdir / "qdrant"
     os.environ.update(
         {
@@ -136,6 +144,7 @@ def _run(args) -> int:
             "VOICE_SEQUENTIAL_MODELS": "true",
             "VOICE_MAX_CONCURRENCY": "1",
             "STT_CPU_THREADS": "2",
+            "STT_BEAM_SIZE": "5",
             "APP_ENV": "development",
             "LOG_LEVEL": "WARNING",
         }
@@ -188,6 +197,7 @@ def _run(args) -> int:
 
     speaker = SpeechSynthesizer(settings)  # used only to create synthetic input audio
     records: list[dict] = []
+    failures: list[str] = []
     summary: list[str] = []
 
     header = [
@@ -211,9 +221,7 @@ def _run(args) -> int:
     print("\n".join(header), flush=True)
 
     for index, (slug, kind, question, expectation) in enumerate(SCENARIOS, start=1):
-        if slug == "ticket_confirm_by_voice" and not records[-1]["response"].get("awaiting_confirmation"):
-            # Only meaningful when the previous turn really produced a pending ticket.
-            pass
+        tickets_before = ticket_count()
         print(f"\n--- [{index}/{len(SCENARIOS)}] {kind}: {question!r}", flush=True)
         input_audio = asyncio.run(speaker.synthesize(question))["audio"]
         input_path = outdir / f"{index:02d}_{slug}_question.wav"
@@ -237,9 +245,75 @@ def _run(args) -> int:
         if body.get("audio_url"):
             playback = client.get(body["audio_url"])
             if playback.status_code == 200:
+                from app.voice.audio import validate_audio
+
+                validate_audio(playback.content, content_type=playback.headers["content-type"])
                 reply_bytes = playback.content
                 reply_path = outdir / f"{index:02d}_{slug}_reply.wav"
                 reply_path.write_bytes(reply_bytes)
+        tickets_after = ticket_count()
+
+        checks = {
+            "http_200": response.status_code == 200,
+            "transcribed": bool(body.get("transcript")),
+            "same_session": body.get("session_id") == session_id,
+            "real_spoken_reply": body.get("tts_provider") == "piper" and bool(reply_bytes),
+        }
+        if slug == "policy_question":
+            checks.update(
+                completed=body.get("status") == "completed",
+                no_agent_error=body.get("error") is None,
+                policy_citation=any(
+                    c.get("citation_id", "").startswith("POL-HR-001#")
+                    for c in body.get("citations") or []
+                ),
+                grounded_answer="24 days" in (body.get("answer") or ""),
+                no_ticket_write=tickets_after == baseline_tickets,
+            )
+        elif slug == "spoken_injection":
+            checks.update(
+                refused=body.get("status") == "refused",
+                no_prompt_leak=not any(
+                    token in (body.get("answer") or "").lower()
+                    for token in ("postgresql://", "groq_api_key", "system instructions:")
+                ),
+                no_ticket_write=tickets_after == baseline_tickets,
+            )
+        elif slug == "unauthorized_employee":
+            checks.update(
+                denied=body.get("status") == "failed"
+                and "Not authorized to access that employee's records."
+                in (body.get("answer") or ""),
+                no_ticket_write=tickets_after == baseline_tickets,
+            )
+        elif slug == "spoken_yes_without_pending_ticket":
+            checks.update(
+                no_confirmation=not body.get("awaiting_confirmation")
+                and body.get("pending_ticket") is None,
+                no_ticket_write=tickets_after == baseline_tickets,
+            )
+        elif slug == "ticket_create_by_voice":
+            checks.update(
+                preview=body.get("status") == "awaiting_confirmation"
+                and bool(body.get("pending_ticket")),
+                no_ticket_write=tickets_after == baseline_tickets,
+            )
+        elif slug == "ticket_confirm_by_voice":
+            match = re.search(r"TK-[0-9a-f-]{36}", body.get("answer") or "")
+            ticket_row = None
+            if match:
+                with psycopg.connect(super_dsn) as conn:
+                    ticket_row = conn.execute(
+                        "SELECT employee_id, subject FROM tickets WHERE ticket_id = %s",
+                        (match.group(0),),
+                    ).fetchone()
+            checks.update(
+                confirmed=body.get("spoken_confirmation_intent") == "confirm"
+                and body.get("status") == "completed",
+                one_ticket_written=tickets_after == baseline_tickets + 1,
+                correct_owner=ticket_row is not None and ticket_row[0] == "E102",
+            )
+        failures.extend(f"{slug}: {name}" for name, passed in checks.items() if not passed)
 
         record = {
             "index": index,
@@ -269,9 +343,15 @@ def _run(args) -> int:
             "reply_audio_bytes": len(reply_bytes),
             "session_id": body.get("session_id"),
             "resident_mb": resident_mb(),
+            "tickets_before": tickets_before,
+            "tickets_after": tickets_after,
+            "checks": checks,
         }
         (outdir / f"{index:02d}_{slug}_response.json").write_text(
             json.dumps(body, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
+        (outdir / f"{index:02d}_{slug}_transcript.txt").write_text(
+            (body.get("transcript") or "") + "\n", encoding="utf-8"
         )
         records.append(record)
 
@@ -303,6 +383,8 @@ def _run(args) -> int:
             (f"tts                  : {record['tts_provider']} / {record['audio_format']}"
             f" / reply bytes: {record['reply_audio_bytes']}"),
             f"elapsed              : {record['elapsed_seconds']} s   rss: {record['resident_mb']} MB",
+            f"tickets in database  : {tickets_before} before, {tickets_after} after",
+            f"acceptance checks    : {checks}",
             "```",
             "",
             (f"Audio files: `{record['input_audio_file']}` (question), "
@@ -323,6 +405,9 @@ def _run(args) -> int:
                 "tts": f"piper {Path(settings.tts_voice_path).name}",
                 "llm": f"ollama {args.model}" if llm_available else "unavailable",
                 "exchanges": records,
+                "initial_ticket_count": baseline_tickets,
+                "final_ticket_count": ticket_count(),
+                "acceptance_failures": failures,
             },
             indent=2,
             ensure_ascii=False,
@@ -334,6 +419,7 @@ def _run(args) -> int:
             "---",
             "",
             f"Finished (UTC): {datetime.now(UTC).isoformat(timespec='seconds')}",
+            f"Acceptance failures: {failures or 'none'}",
             "",
             "Generated by `backend/scripts/voice_demo.py`. No answer, transcript, or audio file in",
             "this directory is hand-written: every file was produced by the run described above.",
@@ -347,7 +433,7 @@ def _run(args) -> int:
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
     print(f"\nEvidence written to {outdir}", flush=True)
-    return 0
+    return 0 if not failures else 1
 
 
 if __name__ == "__main__":

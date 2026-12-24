@@ -52,7 +52,7 @@ class ValidatedAudio:
         return self.samples.size == 0
 
 
-def _decode_with_av(data: bytes) -> tuple[np.ndarray, int, str]:
+def _decode_with_av(data: bytes, max_seconds: float) -> tuple[np.ndarray, int, str]:
     import av
 
     try:
@@ -71,9 +71,17 @@ def _decode_with_av(data: bytes) -> tuple[np.ndarray, int, str]:
                 format="flt", layout="mono", rate=TARGET_SAMPLE_RATE
             )
             frames: list[np.ndarray] = []
+            sample_count = 0
             for frame in container.decode(stream):
                 for resampled in resampler.resample(frame):
-                    frames.append(resampled.to_ndarray().reshape(-1))
+                    samples = resampled.to_ndarray().reshape(-1)
+                    sample_count += samples.size
+                    if sample_count > max_seconds * TARGET_SAMPLE_RATE:
+                        raise AudioValidationError(
+                            f"The audio clip is too long. The limit is {int(max_seconds)} seconds.",
+                            "audio_too_long",
+                        )
+                    frames.append(samples)
     except AudioValidationError:
         raise
     except Exception:  # noqa: BLE001 - a decode failure is a caller error, not a crash
@@ -87,14 +95,21 @@ def _decode_with_av(data: bytes) -> tuple[np.ndarray, int, str]:
     return samples, source_rate or TARGET_SAMPLE_RATE, container_format
 
 
-def _decode_wave(data: bytes) -> tuple[np.ndarray, int, str]:
+def _decode_wave(data: bytes, max_seconds: float) -> tuple[np.ndarray, int, str]:
     """Stdlib fallback for plain PCM WAV (keeps the boundary usable without PyAV)."""
     try:
         with wave.open(io.BytesIO(data), "rb") as handle:
             channels = handle.getnchannels()
             width = handle.getsampwidth()
             rate = handle.getframerate()
+            if rate > 0 and handle.getnframes() / rate > max_seconds:
+                raise AudioValidationError(
+                    f"The audio clip is too long. The limit is {int(max_seconds)} seconds.",
+                    "audio_too_long",
+                )
             raw = handle.readframes(handle.getnframes())
+    except AudioValidationError:
+        raise
     except Exception:  # noqa: BLE001
         raise AudioValidationError(
             "The audio could not be decoded. Send a valid WAV, WebM, OGG, MP3, FLAC, or M4A file.",
@@ -149,11 +164,11 @@ def validate_audio(
     _reject_unsupported_content_type(content_type)
 
     try:
-        samples, source_rate, source_format = _decode_with_av(data)
+        samples, source_rate, source_format = _decode_with_av(data, max_seconds)
     except AudioValidationError as exc:
         if exc.code == "unsupported_format":
             raise
-        samples, source_rate, source_format = _decode_wave(data)
+        samples, source_rate, source_format = _decode_wave(data, max_seconds)
 
     if samples.size == 0:
         raise AudioValidationError("The uploaded audio contains no samples.", "corrupt_audio")

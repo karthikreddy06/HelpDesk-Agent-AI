@@ -14,8 +14,8 @@ COPY data ./data
 
 # Install a CPU-only torch build first so the image does not pull CUDA wheels.
 RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
-# Phase 1 + Phase 2 runtime dependencies. Tests are installed separately in CI.
-RUN pip install --no-cache-dir ".[phase1,phase2]"
+# Speech models are provisioned into the shared model volume by Compose.
+RUN pip install --no-cache-dir ".[phase1,phase2,phase4]"
 
 EXPOSE 8000 8001
 
