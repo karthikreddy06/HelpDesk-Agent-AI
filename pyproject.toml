@@ -1,0 +1,83 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "helpdesk-agent-ai"
+version = "0.2.0"
+description = "HR/IT Helpdesk AI Agent (GoAified AI Agent Engineer internship take-home)"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+# Phase 1: database + genuine MCP foundation.
+phase1 = [
+    "mcp==1.30.0",
+    "psycopg[binary]>=3.1",
+    "pydantic>=2.6",
+    "pydantic-settings>=2.2",
+    "python-dotenv>=1.0",
+    "anyio>=4.2",
+    "httpx>=0.27",
+    "starlette>=0.27",
+    "uvicorn>=0.27",
+]
+# Phase 2: real semantic RAG, LangGraph, LLM providers, MCP client, and FastAPI.
+# Pins match the APIs exercised by the integration tests in this workspace.
+phase2 = [
+    "qdrant-client==1.21.0",
+    "sentence-transformers==6.3.0",
+    "langgraph==1.3.6",
+    "langchain==1.7.1",
+    "langchain-groq==1.2.1",
+    "langchain-ollama==1.2.0",
+    "langchain-mcp-adapters==0.3.2",
+    "fastapi==0.168.4",
+]
+# Optional dependency groups for later integration checkpoints.
+phase3 = [
+    "langchain-community>=0.2",
+]
+phase4 = [
+    "faster-whisper>=1.0",
+    "piper-tts>=1.2",
+    "edge-tts>=1.1",
+    "python-multipart>=0.0.9",
+    "av<19",
+]
+test = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.23",
+    "ruff==0.17.8",
+    "embedded-postgres==18.6.3",
+]
+
+[tool.setuptools.packages.find]
+where = ["backend"]
+exclude = ["*tests*"]
+
+[tool.setuptools.package-data]
+"app.db" = ["*.sql"]
+
+[tool.pytest.ini_options]
+pythonpath = ["backend"]
+testpaths = ["backend/tests"]
+asyncio_mode = "auto"
+markers = [
+    "integration: real PostgreSQL/Qdrant/MCP integration",
+    "mocked_llm: explicit fake LLM test, not real inference",
+    "real_inference: opt-in real Groq/Ollama inference",
+]
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff.lint.per-file-ignores]
+# These boundaries deliberately catch unexpected provider/model/transport
+# failures and replace them with safe messages; raw exceptions are never logged.
+"backend/app/agent/graph.py" = ["BLE001"]
+"backend/app/agent/llm.py" = ["BLE001"]
+"backend/app/api.py" = ["BLE001"]
+"backend/app/mcp/client.py" = ["BLE001", "SIM117"]
+"backend/app/rag/embeddings.py" = ["BLE001"]
+"backend/app/rag/retrieve.py" = ["BLE001", "S110", "S112"]
+"backend/scripts/ingest_policies.py" = ["BLE001"]

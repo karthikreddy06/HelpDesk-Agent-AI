@@ -1,0 +1,159 @@
+# Phase 1 + Phase 2 foundation: PostgreSQL, Qdrant, policy ingestion, MCP, API.
+# Docker is not available in the build sandbox; runtime validation is pending.
+# Requires Docker Compose v2 (service_completed_successfully dependency).
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-helpdesk}
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d $${POSTGRES_DB:-helpdesk}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  qdrant:
+    image: qdrant/qdrant:v1.21.0
+    ports:
+      - "6333:6333"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:6333/readyz || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+
+  init-db:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      POSTGRES_SUPER_DSN: "postgresql://postgres:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-helpdesk}"
+      HELPDESK_APP_PASSWORD: ${HELPDESK_APP_PASSWORD:?Set HELPDESK_APP_PASSWORD in .env}
+      HELPDESK_RO_PASSWORD: ${HELPDESK_RO_PASSWORD:?Set HELPDESK_RO_PASSWORD in .env}
+      SEED: "true"
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    command: ["python", "-m", "scripts.init_db"]
+
+  ingest:
+    build: .
+    depends_on:
+      qdrant:
+        condition: service_healthy
+    environment:
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_COLLECTION: ${QDRANT_COLLECTION:-northwind_policies}
+      POLICY_DIR: /app/data/policies
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-sentence-transformers/all-MiniLM-L6-v2}
+      HF_HOME: /models
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes:
+      - model_cache:/models
+    command: ["python", "-m", "scripts.ingest_policies"]
+
+  mcp:
+    build: .
+    depends_on:
+      init-db:
+        condition: service_completed_successfully
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      POSTGRES_DSN: "postgresql://helpdesk_app:${HELPDESK_APP_PASSWORD:?Set HELPDESK_APP_PASSWORD in .env}@db:5432/${POSTGRES_DB:-helpdesk}"
+      DEMO_EMPLOYEE_ID: ${DEMO_EMPLOYEE_ID:-E102}
+      MCP_TRANSPORT: sse
+      MCP_HOST: 0.0.0.0
+      MCP_PORT: 8001
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    command: ["python", "-m", "app.mcp.server"]
+    ports:
+      - "8001:8001"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; s=socket.create_connection(('127.0.0.1',8001),2); s.close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:0.40.25
+    environment:
+      OLLAMA_HOST: 0.0.0.0:11434
+      OLLAMA_MODELS: /root/.ollama/models
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+    volumes:
+      - ollama_data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  ollama-pull:
+    image: ollama/ollama:0.40.25
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      OLLAMA_MODELS: /root/.ollama/models
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+    volumes:
+      - ollama_data:/root/.ollama
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["ollama pull \"$$OLLAMA_MODEL\""]
+
+  api:
+    build: .
+    depends_on:
+      ingest:
+        condition: service_completed_successfully
+      mcp:
+        condition: service_healthy
+      ollama-pull:
+        condition: service_completed_successfully
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      POSTGRES_DSN: "postgresql://helpdesk_app:${HELPDESK_APP_PASSWORD:?Set HELPDESK_APP_PASSWORD in .env}@db:5432/${POSTGRES_DB:-helpdesk}"
+      DEMO_EMPLOYEE_ID: ${DEMO_EMPLOYEE_ID:-E102}
+      DEMO_ALLOWED_EMPLOYEE_IDS: ${DEMO_ALLOWED_EMPLOYEE_IDS:-E102}
+      MCP_TRANSPORT: sse
+      MCP_URL: http://mcp:8001/sse
+      MCP_TIMEOUT: ${MCP_TIMEOUT:-20}
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_COLLECTION: ${QDRANT_COLLECTION:-northwind_policies}
+      POLICY_DIR: /app/data/policies
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-sentence-transformers/all-MiniLM-L6-v2}
+      RETRIEVAL_TOP_K: ${RETRIEVAL_TOP_K:-5}
+      RETRIEVAL_THRESHOLD: ${RETRIEVAL_THRESHOLD:-0.30}
+      HF_HOME: /models
+      LLM_PROVIDER: ${LLM_PROVIDER:-groq}
+      LLM_FALLBACK_ENABLED: ${LLM_FALLBACK_ENABLED:-true}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-llama-3.1-8b-instant}
+      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+      LLM_TIMEOUT: ${LLM_TIMEOUT:-20}
+    volumes:
+      - model_cache:/models
+    ports:
+      - "8000:8000"
+    command: ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  qdrant_data:
+  model_cache:
+  ollama_data:

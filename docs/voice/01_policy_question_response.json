@@ -1,0 +1,58 @@
+{
+  "session_id": "9748235e-81de-4784-8cbd-5381e7d05227",
+  "employee_id": "E102",
+  "answer": "The AI answer service is unavailable. Configure Groq or Ollama; no answer was generated.",
+  "citations": [],
+  "trace": [
+    {
+      "node": "validate_input"
+    },
+    {
+      "node": "guard_input",
+      "blocked": false
+    },
+    {
+      "node": "classify_intent",
+      "intent": "policy"
+    },
+    {
+      "node": "retrieve_policy",
+      "chunks": 5
+    },
+    {
+      "node": "answer",
+      "error": "llm_unavailable"
+    },
+    {
+      "node": "failure",
+      "error": "llm_unavailable"
+    },
+    {
+      "node": "redact_pii"
+    },
+    {
+      "node": "respond"
+    }
+  ],
+  "refusal": null,
+  "status": "failed",
+  "pending_ticket": null,
+  "awaiting_confirmation": false,
+  "error": {
+    "code": "llm_unavailable",
+    "message": "The AI answer service is unavailable. Configure Groq or Ollama; no answer was generated."
+  },
+  "intent": "policy",
+  "transcript": "What is the annual leave policy at Northwind Labs?",
+  "transcript_language": "en",
+  "audio_seconds": 2.994,
+  "spoken_confirmation_intent": null,
+  "stt_model": "base.en",
+  "audio_id": "078c9ef1-21a5-4440-b419-c213db918d4a",
+  "audio_url": "/api/voice/audio/078c9ef1-21a5-4440-b419-c213db918d4a",
+  "audio_media_type": "audio/wav",
+  "audio_format": "wav",
+  "tts_provider": "piper",
+  "tts_error": null,
+  "elapsed_seconds": 411.42
+}
