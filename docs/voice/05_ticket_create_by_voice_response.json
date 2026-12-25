@@ -1,0 +1,50 @@
+{
+  "session_id": "e4759aa5-9de2-4272-9cc2-503c5256057d",
+  "employee_id": "E102",
+  "answer": "Please confirm ticket creation. Subject: my laptop will not boot. Reply yes or confirm to create it.",
+  "citations": [],
+  "trace": [
+    {
+      "node": "validate_input"
+    },
+    {
+      "node": "guard_input",
+      "blocked": false
+    },
+    {
+      "node": "classify_intent",
+      "intent": "ticket_create"
+    },
+    {
+      "node": "ticket_confirmation",
+      "awaiting_confirmation": true
+    },
+    {
+      "node": "redact_pii"
+    },
+    {
+      "node": "respond"
+    }
+  ],
+  "refusal": null,
+  "status": "awaiting_confirmation",
+  "pending_ticket": {
+    "subject": "my laptop will not boot",
+    "description": "my laptop will not boot"
+  },
+  "awaiting_confirmation": true,
+  "error": null,
+  "intent": "ticket_create",
+  "transcript": "Create a ticket, my laptop will not boot.",
+  "transcript_language": "en",
+  "audio_seconds": 2.658,
+  "spoken_confirmation_intent": null,
+  "stt_model": "base.en",
+  "audio_id": "09ccfb46-0df8-4f73-8c30-49298964296f",
+  "audio_url": "/api/voice/audio/09ccfb46-0df8-4f73-8c30-49298964296f?session_id=e4759aa5-9de2-4272-9cc2-503c5256057d",
+  "audio_media_type": "audio/wav",
+  "audio_format": "wav",
+  "tts_provider": "piper",
+  "tts_error": null,
+  "elapsed_seconds": 9.68
+}

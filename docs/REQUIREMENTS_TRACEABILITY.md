@@ -185,3 +185,21 @@ inference, or publishing complete. “Verified” below refers only to the state
 | MCP SSE transport | **1 passed** (3.17s) |
 | Canonical 12-question real run | **12/12 behaved as specified**; verbatim in `docs/SAMPLE_QA_PHASE3.md` |
 | Docker / Python 3.11 / real Groq / voice / publishing | **Not verified here**; see `docs/PHASE3_REPORT.md` §7 |
+
+## Phase 4 evidence status (2026-12-25)
+
+This section supersedes earlier voice-pending statements without rewriting their historical Phase 1–3 status. The local run used Python 3.11.0 and real Piper-generated synthetic input audio, real faster-whisper `base.en`, the existing ChatService/LangGraph, Qdrant/MiniLM, FastMCP/PostgreSQL, Ollama `qwen2.5:3b` where needed, and real Piper replies. Microphone capture remains a Phase 5 UI task. Full evidence: [`PHASE4_REPORT.md`](PHASE4_REPORT.md) and [`voice/PHASE4_VOICE_EVIDENCE.md`](voice/PHASE4_VOICE_EVIDENCE.md).
+
+| ID | Phase 4 status | Evidence and remaining boundary |
+|---|---|---|
+| MR2 Policy RAG and citations | **Verified in spoken policy run** | A real audio question yielded a 24-day answer with `POL-HR-001#annual-leave-entitlement#0`; graph trace recorded real retrieval and grounded LLM mode. |
+| MR3 Genuine MCP/PostgreSQL | **Verified in spoken authorization and ticket runs** | E105 lookup as E102 returned server-side denial; confirmed ticket used `create_ticket` via FastMCP and added exactly one E102 ticket. |
+| MR4 Guardrails and PII | **Verified baseline for voice** | Spoken injection was refused by `direct_injection` guard. Transcription output and synthesized text pass PII redaction; Phase 4 voice and Phase 3 security tests passed. Heuristic limits remain. |
+| MR6 Functional voice STT+TTS | **Verified with synthetic spoken input** | All six acceptance exchanges have real audio input, real Whisper transcripts, and playable local Piper WAV replies. Browser microphone capture is pending Phase 5. |
+| MR7 Shared voice/text guardrails | **Verified** | `VoiceService` sends the transcript to the same `ChatService` and graph. E105 denial, prompt injection refusal, and confirmation gate were observed with actual audio. |
+| MR8 Ticket creation | **Verified by voice** | Preview did not write; spoken confirmation in the same server-held session created exactly one ticket (database count 4 → 5). |
+| MR9 Compose and environment | **Configuration verified; runtime pending** | Voice settings, CPU dependencies, and model provisioning are included; `docker compose config --quiet` passed. Docker engine was unavailable for a build/startup test. |
+| ER16 Shared pipeline | **Verified** | No separate voice agent; raw STT and normalized employee ID are retained while the canonical message enters the existing agent authorization path. |
+| ER17 Safe failures | **Verified baseline** | Invalid, oversized, long, corrupt, or silent audio and missing/expired/wrong-session reply audio are handled by fixed errors in tests. |
+
+Targeted validation: **35 Phase 4 voice tests passed**, **93 security/guardrail/API/authorization/ticket tests passed**. The six real exchanges span two explicitly documented runs because the E105 scenario was rerun after STT normalization; no failed attempt is included in acceptance evidence. Edge TTS, Docker runtime, production authentication, and real microphone capture remain unverified.

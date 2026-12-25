@@ -1,5 +1,7 @@
 # Phase 4 progress checkpoint — 2026-12-24
 
+This historical pause record is superseded by [`PHASE4_REPORT.md`](PHASE4_REPORT.md).
+
 Phase 4 is **paused, not complete**. No fresh voice evidence has been promoted into `docs/voice/`, and no Phase 4 completion claim is made. The last verified migration commit was `48318a44b821fa5c31ce95c4ccf8f7c3c6893ace`.
 
 ## Completed work in this session

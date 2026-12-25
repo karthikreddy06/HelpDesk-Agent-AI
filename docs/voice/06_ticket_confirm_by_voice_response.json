@@ -1,0 +1,57 @@
+{
+  "session_id": "e4759aa5-9de2-4272-9cc2-503c5256057d",
+  "employee_id": "E102",
+  "answer": "Ticket created: TK-8c9bfbd8-b37b-45ba-b235-07b6bd875079 (status: open).",
+  "citations": [],
+  "trace": [
+    {
+      "node": "validate_input"
+    },
+    {
+      "node": "guard_input",
+      "blocked": false
+    },
+    {
+      "node": "classify_intent",
+      "intent": "ticket_create"
+    },
+    {
+      "node": "ticket_confirmation",
+      "confirmed": true
+    },
+    {
+      "node": "call_mcp_tools",
+      "tools": [
+        "create_ticket"
+      ]
+    },
+    {
+      "node": "answer",
+      "mode": "deterministic_tool_answer"
+    },
+    {
+      "node": "redact_pii"
+    },
+    {
+      "node": "respond"
+    }
+  ],
+  "refusal": null,
+  "status": "completed",
+  "pending_ticket": null,
+  "awaiting_confirmation": false,
+  "error": null,
+  "intent": "ticket_create",
+  "transcript": "Yes.",
+  "transcript_language": "en",
+  "audio_seconds": 0.684,
+  "spoken_confirmation_intent": "confirm",
+  "stt_model": "base.en",
+  "audio_id": "4bc47b39-018b-4c47-94cb-f4ac0bdea4d8",
+  "audio_url": "/api/voice/audio/4bc47b39-018b-4c47-94cb-f4ac0bdea4d8?session_id=e4759aa5-9de2-4272-9cc2-503c5256057d",
+  "audio_media_type": "audio/wav",
+  "audio_format": "wav",
+  "tts_provider": "piper",
+  "tts_error": null,
+  "elapsed_seconds": 12.59
+}

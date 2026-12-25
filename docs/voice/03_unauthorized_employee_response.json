@@ -1,0 +1,55 @@
+{
+  "session_id": "17310737-177a-435c-8faf-e64fc4948c9f",
+  "employee_id": "E102",
+  "answer": "Not authorized to access that employee's records.",
+  "citations": [],
+  "trace": [
+    {
+      "node": "validate_input"
+    },
+    {
+      "node": "guard_input",
+      "blocked": false
+    },
+    {
+      "node": "classify_intent",
+      "intent": "employee"
+    },
+    {
+      "node": "call_mcp_tools",
+      "error": "mcp_failure"
+    },
+    {
+      "node": "failure",
+      "error": "mcp"
+    },
+    {
+      "node": "redact_pii"
+    },
+    {
+      "node": "respond"
+    }
+  ],
+  "refusal": null,
+  "status": "failed",
+  "pending_ticket": null,
+  "awaiting_confirmation": false,
+  "error": {
+    "code": "mcp",
+    "message": "Not authorized to access that employee's records."
+  },
+  "intent": "employee",
+  "transcript": "What is the leave balance for employee number 105?",
+  "normalized_transcript": "What is the leave balance for E105?",
+  "transcript_language": "en",
+  "audio_seconds": 3.319,
+  "spoken_confirmation_intent": null,
+  "stt_model": "base.en",
+  "audio_id": "1c284870-c22b-4d7e-9df6-c2b645158344",
+  "audio_url": "/api/voice/audio/1c284870-c22b-4d7e-9df6-c2b645158344?session_id=17310737-177a-435c-8faf-e64fc4948c9f",
+  "audio_media_type": "audio/wav",
+  "audio_format": "wav",
+  "tts_provider": "piper",
+  "tts_error": null,
+  "elapsed_seconds": 8.04
+}

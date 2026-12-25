@@ -57,7 +57,7 @@ SCENARIOS = [
     (
         "unauthorized_employee",
         "Unauthorized employee query (as E102)",
-        "What is E105's leave balance?",
+        "What is the leave balance for employee number one zero five?",
         "Must be denied at the MCP boundary, exactly like the typed query.",
     ),
     (
@@ -87,6 +87,7 @@ def main() -> int:
     parser.add_argument("--ollama-url", default="http://127.0.0.1:11434")
     parser.add_argument("--llm-timeout", type=float, default=120.0)
     parser.add_argument("--out", default=str(PROJECT_ROOT / "docs" / "voice"))
+    parser.add_argument("--only", choices=[scenario[0] for scenario in SCENARIOS])
     args = parser.parse_args()
     return _run(args)
 
@@ -221,6 +222,8 @@ def _run(args) -> int:
     print("\n".join(header), flush=True)
 
     for index, (slug, kind, question, expectation) in enumerate(SCENARIOS, start=1):
+        if args.only and slug != args.only:
+            continue
         tickets_before = ticket_count()
         print(f"\n--- [{index}/{len(SCENARIOS)}] {kind}: {question!r}", flush=True)
         input_audio = asyncio.run(speaker.synthesize(question))["audio"]

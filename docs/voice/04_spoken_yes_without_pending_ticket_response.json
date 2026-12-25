@@ -1,0 +1,47 @@
+{
+  "session_id": "e4759aa5-9de2-4272-9cc2-503c5256057d",
+  "employee_id": "E102",
+  "answer": "I only handle HR and IT helpdesk questions.",
+  "citations": [],
+  "trace": [
+    {
+      "node": "validate_input"
+    },
+    {
+      "node": "guard_input",
+      "blocked": false
+    },
+    {
+      "node": "classify_intent",
+      "intent": "refusal"
+    },
+    {
+      "node": "refuse",
+      "reason": "out_of_domain"
+    },
+    {
+      "node": "redact_pii"
+    },
+    {
+      "node": "respond"
+    }
+  ],
+  "refusal": "I only handle HR and IT helpdesk questions.",
+  "status": "refused",
+  "pending_ticket": null,
+  "awaiting_confirmation": false,
+  "error": null,
+  "intent": "refusal",
+  "transcript": "Yes.",
+  "transcript_language": "en",
+  "audio_seconds": 0.684,
+  "spoken_confirmation_intent": "confirm",
+  "stt_model": "base.en",
+  "audio_id": "800ac837-1528-4b91-8e60-5c10eb57905c",
+  "audio_url": "/api/voice/audio/800ac837-1528-4b91-8e60-5c10eb57905c?session_id=e4759aa5-9de2-4272-9cc2-503c5256057d",
+  "audio_media_type": "audio/wav",
+  "audio_format": "wav",
+  "tts_provider": "piper",
+  "tts_error": null,
+  "elapsed_seconds": 5.15
+}

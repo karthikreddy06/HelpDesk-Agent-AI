@@ -1,8 +1,18 @@
 {
-  "session_id": "9748235e-81de-4784-8cbd-5381e7d05227",
+  "session_id": "e4759aa5-9de2-4272-9cc2-503c5256057d",
   "employee_id": "E102",
-  "answer": "The AI answer service is unavailable. Configure Groq or Ollama; no answer was generated.",
-  "citations": [],
+  "answer": "Northwind Labs provides 24 days of annual leave per calendar year for full-time employees, as per [POL-HR-001#annual-leave-entitlement#0].",
+  "citations": [
+    {
+      "document_id": "POL-HR-001",
+      "document_version": "1.0",
+      "section_id": "annual-leave-entitlement",
+      "section_title": "Annual leave entitlement",
+      "chunk_index": 0,
+      "citation_id": "POL-HR-001#annual-leave-entitlement#0",
+      "score": 0.4509572913590255
+    }
+  ],
   "trace": [
     {
       "node": "validate_input"
@@ -17,15 +27,14 @@
     },
     {
       "node": "retrieve_policy",
-      "chunks": 5
+      "chunks": 4
     },
     {
       "node": "answer",
-      "error": "llm_unavailable"
-    },
-    {
-      "node": "failure",
-      "error": "llm_unavailable"
+      "citations": [
+        "POL-HR-001#annual-leave-entitlement#0"
+      ],
+      "mode": "grounded_llm"
     },
     {
       "node": "redact_pii"
@@ -35,24 +44,21 @@
     }
   ],
   "refusal": null,
-  "status": "failed",
+  "status": "completed",
   "pending_ticket": null,
   "awaiting_confirmation": false,
-  "error": {
-    "code": "llm_unavailable",
-    "message": "The AI answer service is unavailable. Configure Groq or Ollama; no answer was generated."
-  },
+  "error": null,
   "intent": "policy",
-  "transcript": "What is the annual leave policy at Northwind Labs?",
+  "transcript": "What is the annual leaf policy at Northwind Labs?",
   "transcript_language": "en",
-  "audio_seconds": 2.994,
+  "audio_seconds": 2.936,
   "spoken_confirmation_intent": null,
   "stt_model": "base.en",
-  "audio_id": "078c9ef1-21a5-4440-b419-c213db918d4a",
-  "audio_url": "/api/voice/audio/078c9ef1-21a5-4440-b419-c213db918d4a",
+  "audio_id": "980cca76-5b35-46d7-8157-238dd79ec8a0",
+  "audio_url": "/api/voice/audio/980cca76-5b35-46d7-8157-238dd79ec8a0?session_id=e4759aa5-9de2-4272-9cc2-503c5256057d",
   "audio_media_type": "audio/wav",
   "audio_format": "wav",
   "tts_provider": "piper",
   "tts_error": null,
-  "elapsed_seconds": 411.42
+  "elapsed_seconds": 26.52
 }

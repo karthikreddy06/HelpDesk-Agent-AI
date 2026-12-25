@@ -218,6 +218,8 @@ def test_spoken_employee_id_normalization_is_narrow():
     assert normalize_spoken_employee_ids("What is he 105 as leave balance?") == "What is E105 as leave balance?"
     assert normalize_spoken_employee_ids("What is E 105's balance?") == "What is E105's balance?"
     assert normalize_spoken_employee_ids("What does he 105s leave balance?") == "What does E105's leave balance?"
+    assert normalize_spoken_employee_ids("What is E-105's leave balance?") == "What is E105's leave balance?"
+    assert normalize_spoken_employee_ids("What is the balance for employee number 105?") == "What is the balance for E105?"
     assert normalize_spoken_employee_ids("He has 105 days") == "He has 105 days"
     assert spoken_confirmation_intent("what is the annual leave policy") is None
     assert spoken_confirmation_intent("") is None

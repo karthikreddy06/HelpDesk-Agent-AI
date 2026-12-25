@@ -37,7 +37,10 @@ _NEGATIVE = re.compile(
     r"^\s*(?:no|nope|cancel|cancelled|canceled|stop|don't|do not|never mind|nevermind)\b",
     re.IGNORECASE,
 )
-_SPOKEN_EMPLOYEE_ID = re.compile(r"\b(?:e|he)\s+([0-9]{3,})(['’]?s)?\b", re.IGNORECASE)
+_SPOKEN_EMPLOYEE_ID = re.compile(r"\b(?:e|he)[\s-]+([0-9]{3,})(['’]?s)?\b", re.IGNORECASE)
+_SPOKEN_EMPLOYEE_NUMBER = re.compile(
+    r"\bemployee\s+(?:(?:number|id)\s+)?([0-9]{3,})(['’]?s)?\b", re.IGNORECASE
+)
 
 
 def spoken_confirmation_intent(transcript: str) -> str | None:
@@ -53,9 +56,11 @@ def spoken_confirmation_intent(transcript: str) -> str | None:
 
 def normalize_spoken_employee_ids(transcript: str) -> str:
     """Restore clearly spoken E-numbers before the existing classifier runs."""
-    return _SPOKEN_EMPLOYEE_ID.sub(
-        lambda match: "E" + match.group(1) + ("'s" if match.group(2) else ""), transcript
-    )
+    def canonical(match: re.Match[str]) -> str:
+        return "E" + match.group(1) + ("'s" if match.group(2) else "")
+
+    transcript = _SPOKEN_EMPLOYEE_ID.sub(canonical, transcript)
+    return _SPOKEN_EMPLOYEE_NUMBER.sub(canonical, transcript)
 
 
 @dataclass
