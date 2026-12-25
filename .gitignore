@@ -33,6 +33,8 @@ pgdata/
 # Node / frontend
 node_modules/
 frontend/dist/
+frontend/coverage/
+*.tsbuildinfo
 
 # Editor / OS
 .vscode/

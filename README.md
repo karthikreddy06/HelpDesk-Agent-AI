@@ -3,12 +3,12 @@
 Production-oriented HR/IT helpdesk agent foundation for the fictional **Northwind Labs** company.
 Budget: **₹0**. Deadline: **2026-12-27**; internal target: **2026-12-26**.
 
-> **Status: Phases 1–4 are implemented and exercised locally (Phase 4 verified 2026-12-25).** The
+> **Status: Phases 1–5 are implemented and exercised locally (Phase 5 verified 2026-12-25).** The
 > system includes real MiniLM/Qdrant retrieval, a compiled LangGraph, real Ollama structured
 > inference (verified here), Groq configuration/fallback, real MCP/PostgreSQL tools, hardened
 > guardrails, FastAPI, and a real 12-question canonical integration run whose actual output is
 > reproduced below. Two-way voice uses real local Whisper and Piper, with six archived audio
-> exchanges. Docker runtime, real Groq inference, frontend, and public GitHub publication are not
+> exchanges. The React frontend has live browser checks. Docker runtime, real Groq inference, and public GitHub publication are not
 > claimed. The GitHub backup repository is private.
 
 ## Implemented capabilities
@@ -86,6 +86,36 @@ Budget: **₹0**. Deadline: **2026-12-27**; internal target: **2026-12-26**.
 
 ## Quickstart
 
+### Frontend on Windows
+
+Use the existing Python 3.11 `.venv`, `.env`, PostgreSQL development cluster, Qdrant storage, and
+cached Ollama/Whisper/Piper models described in [`docs/LOCAL_MIGRATION_REPORT.md`](docs/LOCAL_MIGRATION_REPORT.md).
+From the repository root, start PostgreSQL and Ollama as shown there. Then run:
+
+```powershell
+Get-Content .env | Where-Object { $_ -match '^[A-Z_]+=' } | ForEach-Object {
+  $p = $_.Split('=', 2); Set-Item -Path "env:$($p[0])" -Value $p[1]
+}
+$env:PYTHONPATH = 'backend'
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+In another PowerShell terminal:
+
+```powershell
+cd frontend
+npm ci
+npm run dev
+```
+
+Open `http://127.0.0.1:5173`. Vite proxies `/api` to the local FastAPI service. The UI creates a
+server-bound synthetic E102 demo session, keeps conversation content in memory, and supports text,
+microphone recording, audio upload, citations, and ticket confirmation. The demo identity is not
+production authentication; keep this deployment local. For a release build, run `npm run build`.
+
+Frontend checks: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`.
+See [`docs/PHASE5_REPORT.md`](docs/PHASE5_REPORT.md) for actual browser results and screenshots.
+
 The project targets Python 3.11 and was verified locally on Windows with Python **3.11.0**.
 
 ```bash
@@ -131,7 +161,7 @@ make compose-logs
 
 Compose defines PostgreSQL, Qdrant, one-shot DB initialization, policy ingestion, a one-shot local
 Whisper/Piper model provisioning service, MCP SSE, a CPU Ollama service, a one-shot configured-model
-pull, and FastAPI. The first startup downloads the MiniLM, speech, and Ollama models into volumes and
+pull, FastAPI, and an Nginx-served frontend on port 5173. The first startup downloads the MiniLM, speech, and Ollama models into volumes and
 needs sufficient disk/network capacity. Compose v2 is required for
 `service_completed_successfully` dependencies.
 
@@ -278,6 +308,7 @@ backend/app/security/  injection, PII, validation, and trace/error sanitization
 backend/scripts/      DB init, policy ingestion, and the canonical sample-QA runner
 backend/app/api.py     FastAPI service and reusable transcript pipeline
 backend/tests/         Phase 1 + Phase 2 real and explicitly mocked tests
+frontend/              React, TypeScript, Vite, tests, and Nginx packaging
 data/policies/         12 fictional versioned policies
 docs/                  Phase reports and requirements traceability
 ```
@@ -287,7 +318,7 @@ docs/                  Phase reports and requirements traceability
 - All people, policies, tickets, and employee records are synthetic. Guardrails reduce risk but are
   not a claim of perfect security. Injection and PII screening are heuristic defense in depth; novel
   obfuscations and unlabelled free-text PII can pass.
-- Production authentication, microphone capture UI, frontend, Docker runtime validation, real Groq
+- Production authentication, real microphone capture verification, Docker runtime validation, real Groq
   inference, GitHub Actions, and GitHub/Loom publication remain pending or outside Phase 4. The
   existing GitHub backup is private; no public submission is claimed.
 - Voice STT can confuse spelled employee IDs and homophones. Clearly spoken employee numbers are

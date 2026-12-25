@@ -203,3 +203,23 @@ This section supersedes earlier voice-pending statements without rewriting their
 | ER17 Safe failures | **Verified baseline** | Invalid, oversized, long, corrupt, or silent audio and missing/expired/wrong-session reply audio are handled by fixed errors in tests. |
 
 Targeted validation: **35 Phase 4 voice tests passed**, **93 security/guardrail/API/authorization/ticket tests passed**. The six real exchanges span two explicitly documented runs because the E105 scenario was rerun after STT normalization; no failed attempt is included in acceptance evidence. Edge TTS, Docker runtime, production authentication, and real microphone capture remain unverified.
+
+## Phase 5 frontend status (2026-12-25)
+
+The React/TypeScript/Vite UI in `frontend/` uses the actual `/api/demo/session`, `/api/chat`,
+`/api/health`, `/api/ready`, `/api/voice/status`, `/api/voice/chat`, and session-scoped reply audio
+routes. It does not send `employee_id` with chat or voice requests, expose traces, or write tickets
+directly. Ticket confirmation uses the existing server-held pending ticket via `/api/chat`.
+
+| Requirement | Phase 5 evidence |
+|---|---|
+| MR2 RAG/citations | Live Chrome policy answer with three `POL-HR-001` sources; expandable citations in the UI. |
+| MR3 MCP/employee data | Live Chrome E102 leave balance returned from the existing MCP/PostgreSQL path. |
+| MR4/MR7 guardrails | Live prompt injection refused; text and voice both call the existing secured agent pipeline. |
+| MR6 voice | Browser upload of the archived synthetic WAV produced a real Whisper transcript, agent answer, citation, and a Piper WAV that played in Chrome. Real microphone capture still needs manual verification. |
+| MR8 tickets | Live preview then confirmation created `TK-4089068a-dd70-4ce2-a6bf-fbb6f3a6dda8`; PostgreSQL confirmed E102 ownership. |
+| MR9 Compose | Frontend Nginx service added; `docker compose config --quiet` passed. Docker engine unavailable, so image build/runtime are unverified. |
+| ER14/ER17 security and errors | UI keeps session/conversation in memory, escapes rendered markdown HTML, validates upload limits, restricts reply audio URLs to the current session, and supports reset/retry. A simulated HTTP 503 in Chrome recovered on retry. |
+
+Frontend verification: **10/10 component tests passed**, TypeScript typecheck, ESLint, and Vite
+production build. Full evidence and limitations: [`PHASE5_REPORT.md`](PHASE5_REPORT.md).

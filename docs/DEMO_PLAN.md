@@ -1,5 +1,7 @@
 # HelpDesk-Agent-AI — Demo Plan (Phase 0)
 
+> Historical Phase 0 outline. The current Phase 5 browser demo sequence is in [`PHASE5_REPORT.md`](PHASE5_REPORT.md).
+
 > Loom screencast **under 5 minutes**, covering **every mandatory requirement (MR1–MR10)**.
 > Pre-record on a machine with Docker + a free Groq key (or Ollama). Rehearse once.
 
