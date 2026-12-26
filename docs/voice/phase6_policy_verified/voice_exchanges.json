@@ -1,0 +1,93 @@
+{
+  "run_started_utc": "2026-12-26T04:32:19+00:00",
+  "session_id": "fc4e96e6-c953-4f7d-abac-ef3c00779bf4",
+  "identity": "E102 (demo selector, not authentication)",
+  "input_audio": "synthetic test audio generated with the real Piper voice",
+  "stt": "faster-whisper base.en (int8, CPU)",
+  "tts": "piper en_US-lessac-medium.onnx",
+  "llm": "ollama qwen2.5:3b",
+  "exchanges": [
+    {
+      "index": 1,
+      "slug": "policy_question",
+      "kind": "Legitimate HR policy question",
+      "expectation": "Answer must come from retrieved policy text with a validated citation.",
+      "spoken_input_text": "What is the annual leave policy at Northwind Labs?",
+      "input_audio_file": "01_policy_question_question.wav",
+      "input_audio_bytes": 125996,
+      "http_status": 200,
+      "elapsed_seconds": 43.2,
+      "transcript": "What is the annual leave policy at Northwint Labs?",
+      "status": "completed",
+      "intent": "policy",
+      "answer": "Northwind Labs provides 24 days of annual leave per calendar year for full-time employees. Part-time employees have their entitlements prorated based on their approved work arrangement. Annual leave is separate from sick leave and work-from-home days. Employees must submit an annual leave request at least five business days before the requested start date and a manager approval is required before leave is marked approved in HR systems. Employees should not book nonrefundable travel before approval. Managers review requests according to staffing needs and existing approved leave. December 24 through December 26 and public holiday dates may require additional approval. HR may adjust an approval when operational coverage is affected. Approved changes are communicated to the employee and manager. Employees may request up to 12 work-from-home days per calendar year when their role and current workload permit remote work. Eligibility is confirmed by the employee's manager and HR. Work-from-home days are not a substitute for annual leave and do not reduce the annual leave balance. [POL-HR-001#annual-leave-entitlement#0] [POL-HR-001#requesting-annual-leave#0] [POL-HR-001#approvals-and-blackout-periods#0] [POL-HR-002#eligibility#0]",
+      "citations": [
+        "POL-HR-001#annual-leave-entitlement#0",
+        "POL-HR-001#requesting-annual-leave#0",
+        "POL-HR-001#approvals-and-blackout-periods#0",
+        "POL-HR-002#eligibility#0"
+      ],
+      "refusal": null,
+      "awaiting_confirmation": false,
+      "pending_ticket": null,
+      "spoken_confirmation_intent": null,
+      "error": null,
+      "trace": [
+        {
+          "node": "validate_input"
+        },
+        {
+          "node": "guard_input",
+          "blocked": false
+        },
+        {
+          "node": "classify_intent",
+          "intent": "policy"
+        },
+        {
+          "node": "retrieve_policy",
+          "chunks": 5
+        },
+        {
+          "node": "answer",
+          "citations": [
+            "POL-HR-001#annual-leave-entitlement#0",
+            "POL-HR-001#requesting-annual-leave#0",
+            "POL-HR-001#approvals-and-blackout-periods#0",
+            "POL-HR-002#eligibility#0"
+          ],
+          "mode": "grounded_llm"
+        },
+        {
+          "node": "redact_pii"
+        },
+        {
+          "node": "respond"
+        }
+      ],
+      "tts_provider": "piper",
+      "tts_error": null,
+      "audio_format": "wav",
+      "reply_audio_file": "01_policy_question_reply.wav",
+      "reply_audio_bytes": 1467436,
+      "session_id": "fc4e96e6-c953-4f7d-abac-ef3c00779bf4",
+      "resident_mb": 1026.1,
+      "tickets_before": 4,
+      "tickets_after": 4,
+      "checks": {
+        "http_200": true,
+        "transcribed": true,
+        "same_session": true,
+        "real_spoken_reply": true,
+        "completed": true,
+        "no_agent_error": true,
+        "policy_citation": true,
+        "grounded_answer": true,
+        "no_ticket_write": true
+      }
+    }
+  ],
+  "initial_ticket_count": 4,
+  "final_ticket_count": 4,
+  "acceptance_failures": []
+}

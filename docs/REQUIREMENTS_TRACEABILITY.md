@@ -223,3 +223,26 @@ directly. Ticket confirmation uses the existing server-held pending ticket via `
 
 Frontend verification: **10/10 component tests passed**, TypeScript typecheck, ESLint, and Vite
 production build. Full evidence and limitations: [`PHASE5_REPORT.md`](PHASE5_REPORT.md).
+
+## Phase 6 final local status (2026-12-26)
+
+This section supersedes historical pending statements above. Exact commands, counts, caveats and
+the final assignment compliance matrix are in [PHASE6_REPORT.md](PHASE6_REPORT.md).
+
+| Requirement | Phase 6 status | Evidence or boundary |
+|---|---|---|
+| MR1 Agentic framework | **Verified** | Complete backend suite 170 passed, 1 skipped; real canonical routed graph. |
+| MR2 Vector policies and grounded citations | **Verified** | Qdrant/MiniLM, 12 actual Q&As, and affected real voice policy rerun with validated `POL-HR-001` citations. |
+| MR3 MCP/PostgreSQL and employee access | **Verified** | Real stdio MCP, E102 self-answer, E105 denial and ticket database checks. |
+| MR4 Injection, PII and domain guardrails | **Verified locally** | 76 focused security tests after final fixes; canonical direct/indirect injection and domain refusals. Heuristic limitations remain. |
+| MR5 At least 10 actual answers | **Verified** | 12/12 expected outcomes; verbatim evidence in [SAMPLE_QA_PHASE6.md](SAMPLE_QA_PHASE6.md), outcomes in README. |
+| MR6 Two-way voice | **Partially verified** | Six Phase 4 synthetic-speech exchanges plus affected Phase 6 rerun with real Whisper/agent/Piper; physical microphone pending. |
+| MR7 Shared guardrails | **Verified locally** | Voice transcript enters the same ChatService/graph; spoken injection, authorization and ticket gates covered by Phase 4 evidence and backend tests. |
+| MR8 Ticket bonus | **Verified** | Real MCP creation, preview/confirmation, duplicate ID and session ownership. |
+| MR9 Compose and environment | **Partially verified** | `.env.example` and `docker compose config --quiet` passed; engine unavailable for runtime. |
+| MR10 Public repository and Loom | **Pending** | Existing GitHub backup remains private; no Phase 6 push or recording. |
+
+Frontend: 10/10 tests, TypeScript, ESLint, Vite build, and targeted desktop/mobile Chrome checks
+passed. The opt-in real Ollama test passed separately but took 832.86 seconds. Production demo
+session creation now fails closed; genuine production authentication is not implemented. A local
+Git checkpoint does not complete the public submission requirement.

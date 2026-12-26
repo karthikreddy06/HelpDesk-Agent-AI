@@ -77,7 +77,12 @@ def _employee_plans(text: str, employee_id: str) -> tuple[list[dict], str]:
     if any(term in lower for term in ("leave request", "leave requests", "leave status")):
         plans.append({"name": "get_leave_request_status", "args": {"target_id": target}})
     if not plans or any(term in lower for term in ("balance", "leave days", "leave", "days left")):
-        plans.insert(0, {"name": "get_leave_balance", "args": {"target_id": target}})
+        args = {"target_id": target}
+        for phrase, leave_type in (("sick leave", "sick"), ("annual leave", "annual"), ("wfh leave", "wfh")):
+            if phrase in lower:
+                args["leave_type"] = leave_type
+                break
+        plans.insert(0, {"name": "get_leave_balance", "args": args})
     return plans, target
 
 

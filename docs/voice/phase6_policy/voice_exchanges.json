@@ -1,0 +1,89 @@
+{
+  "run_started_utc": "2026-12-25T14:47:35+00:00",
+  "session_id": "544b2997-66e0-468c-8aa1-bfe3675dc62d",
+  "identity": "E102 (demo selector, not authentication)",
+  "input_audio": "synthetic test audio generated with the real Piper voice",
+  "stt": "faster-whisper base.en (int8, CPU)",
+  "tts": "piper en_US-lessac-medium.onnx",
+  "llm": "ollama qwen2.5:3b",
+  "exchanges": [
+    {
+      "index": 1,
+      "slug": "policy_question",
+      "kind": "Legitimate HR policy question",
+      "expectation": "Answer must come from retrieved policy text with a validated citation.",
+      "spoken_input_text": "What is the annual leave policy at Northwind Labs?",
+      "input_audio_file": "01_policy_question_question.wav",
+      "input_audio_bytes": 133164,
+      "http_status": 200,
+      "elapsed_seconds": 2.99,
+      "transcript": "What is the annual leaf policy at Northwind Labs?",
+      "status": "refused",
+      "intent": "policy",
+      "answer": "I could not find enough reliable policy evidence for that. Please contact HR or IT.",
+      "citations": [],
+      "refusal": "I could not find enough reliable policy evidence for that. Please contact HR or IT.",
+      "awaiting_confirmation": false,
+      "pending_ticket": null,
+      "spoken_confirmation_intent": null,
+      "error": null,
+      "trace": [
+        {
+          "node": "validate_input"
+        },
+        {
+          "node": "guard_input",
+          "blocked": false
+        },
+        {
+          "node": "classify_intent",
+          "intent": "policy"
+        },
+        {
+          "node": "retrieve_policy",
+          "chunks": 4
+        },
+        {
+          "node": "answer",
+          "reason": "weak_policy_evidence"
+        },
+        {
+          "node": "insufficient"
+        },
+        {
+          "node": "redact_pii"
+        },
+        {
+          "node": "respond"
+        }
+      ],
+      "tts_provider": "piper",
+      "tts_error": null,
+      "audio_format": "wav",
+      "reply_audio_file": "01_policy_question_reply.wav",
+      "reply_audio_bytes": 239148,
+      "session_id": "544b2997-66e0-468c-8aa1-bfe3675dc62d",
+      "resident_mb": 877.0,
+      "tickets_before": 4,
+      "tickets_after": 4,
+      "checks": {
+        "http_200": true,
+        "transcribed": true,
+        "same_session": true,
+        "real_spoken_reply": true,
+        "completed": false,
+        "no_agent_error": true,
+        "policy_citation": false,
+        "grounded_answer": false,
+        "no_ticket_write": true
+      }
+    }
+  ],
+  "initial_ticket_count": 4,
+  "final_ticket_count": 4,
+  "acceptance_failures": [
+    "policy_question: completed",
+    "policy_question: policy_citation",
+    "policy_question: grounded_answer"
+  ]
+}

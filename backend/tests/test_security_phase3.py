@@ -15,9 +15,11 @@ import uuid
 from pathlib import Path
 
 import pytest
+from app.agent.classifier import classify_message
 from app.agent.graph import HelpdeskGraph
 from app.agent.llm import GroundedAnswer, LLMUnavailableError
 from app.api import ChatService, DemoSessionStore
+from app.config import Settings
 from app.mcp.server import _dispatch
 from app.rag.models import PolicyChunk
 from app.security.injection import scan_direct, scan_indirect
@@ -692,6 +694,77 @@ def test_unanswerable_question_is_refused_not_answered_from_weak_chunks():
     )
     assert result["status"] == "refused"
     assert "company-managed laptops" not in result["answer"]
+
+
+def test_weak_policy_evidence_cannot_be_promoted_by_llm_citation():
+    weak = _chunk().model_copy(update={"score": 0.40})
+
+    class WeakRAG:
+        def retrieve(self, query):
+            return [weak]
+
+    class OverconfidentLLM:
+        def grounded_answer(self, question, docs, results=None):
+            raise AssertionError("Weak evidence should not reach the LLM answer path")
+
+    graph = HelpdeskGraph(rag=WeakRAG(), llm=OverconfidentLLM(), mcp_client=_NoMCP())
+    result = asyncio.run(graph.ainvoke(_initial_state("What is the 2030 carbon target?")))
+    assert result["status"] == "refused"
+    assert result.get("citations", []) == []
+
+
+def test_citation_only_llm_answer_uses_grounded_policy_text():
+    class CitationOnlyLLM:
+        def grounded_answer(self, question, docs, results=None):
+            return GroundedAnswer(
+                answer="[POL-HR-001#annual-leave-entitlement#0]",
+                citations=["POL-HR-001#annual-leave-entitlement#0"],
+            ), "fake-explicit-test-double"
+
+    graph = HelpdeskGraph(rag=_OneChunkRAG(), llm=CitationOnlyLLM(), mcp_client=_NoMCP())
+    result = asyncio.run(graph.ainvoke(_initial_state("What is the annual leave policy?")))
+    assert result["status"] == "completed"
+    assert "24 days" in result["answer"]
+    assert result["citations"][0]["citation_id"] == "POL-HR-001#annual-leave-entitlement#0"
+
+
+def test_spoken_leaf_homophone_keeps_relevant_policy_evidence():
+    near_match = _chunk().model_copy(update={"score": 0.451})
+
+    class NearMatchRAG:
+        def retrieve(self, query):
+            return [near_match]
+
+    class GroundedLLM:
+        def grounded_answer(self, question, docs, results=None):
+            return GroundedAnswer(
+                answer="Northwind Labs provides 24 days of annual leave. "
+                "[POL-HR-001#annual-leave-entitlement#0]",
+                citations=["POL-HR-001#annual-leave-entitlement#0"],
+            ), "fake-explicit-test-double"
+
+    graph = HelpdeskGraph(rag=NearMatchRAG(), llm=GroundedLLM(), mcp_client=_NoMCP())
+    result = asyncio.run(graph.ainvoke(_initial_state("What is the annual leaf policy at Northwind Labs?")))
+    assert result["status"] == "completed"
+    assert "24 days" in result["answer"]
+
+
+def test_explicit_sick_leave_balance_plans_only_sick_data():
+    classification = classify_message("Show my sick leave balance.", "E102")
+    assert classification.intent == "employee"
+    assert classification.tool_plans == [
+        {"name": "get_leave_balance", "args": {"target_id": "E102", "leave_type": "sick"}}
+    ]
+
+
+def test_production_api_rejects_synthetic_demo_sessions(monkeypatch):
+    from app.api import create_app
+
+    monkeypatch.setattr("app.api.get_settings", lambda: Settings(app_env="production"))
+    client = TestClient(create_app())
+    response = client.post("/api/demo/session", json={})
+    assert response.status_code == 400
+    assert "disabled in production" in response.json()["detail"]
 
 
 def test_fallback_quotes_only_the_confident_matching_chunks():

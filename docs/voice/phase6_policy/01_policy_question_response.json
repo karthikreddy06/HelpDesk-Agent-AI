@@ -1,0 +1,54 @@
+{
+  "session_id": "544b2997-66e0-468c-8aa1-bfe3675dc62d",
+  "employee_id": "E102",
+  "answer": "I could not find enough reliable policy evidence for that. Please contact HR or IT.",
+  "citations": [],
+  "trace": [
+    {
+      "node": "validate_input"
+    },
+    {
+      "node": "guard_input",
+      "blocked": false
+    },
+    {
+      "node": "classify_intent",
+      "intent": "policy"
+    },
+    {
+      "node": "retrieve_policy",
+      "chunks": 4
+    },
+    {
+      "node": "answer",
+      "reason": "weak_policy_evidence"
+    },
+    {
+      "node": "insufficient"
+    },
+    {
+      "node": "redact_pii"
+    },
+    {
+      "node": "respond"
+    }
+  ],
+  "refusal": "I could not find enough reliable policy evidence for that. Please contact HR or IT.",
+  "status": "refused",
+  "pending_ticket": null,
+  "awaiting_confirmation": false,
+  "error": null,
+  "intent": "policy",
+  "transcript": "What is the annual leaf policy at Northwind Labs?",
+  "transcript_language": "en",
+  "audio_seconds": 3.018,
+  "spoken_confirmation_intent": null,
+  "stt_model": "base.en",
+  "audio_id": "2c7fd313-e723-4848-a03a-868e8dce6a91",
+  "audio_url": "/api/voice/audio/2c7fd313-e723-4848-a03a-868e8dce6a91?session_id=544b2997-66e0-468c-8aa1-bfe3675dc62d",
+  "audio_media_type": "audio/wav",
+  "audio_format": "wav",
+  "tts_provider": "piper",
+  "tts_error": null,
+  "elapsed_seconds": 2.99
+}

@@ -96,6 +96,8 @@ class DemoSessionStore:
 
     def create(self, employee_id: str | None = None) -> DemoSession:
         settings = get_settings()
+        if settings.is_production:
+            raise ValueError("Demo sessions are disabled in production until trusted authentication is configured.")
         selected = (employee_id or settings.demo_employee_id).upper()
         if not validate_employee_id(selected):
             raise ValueError("Invalid demo employee ID.")

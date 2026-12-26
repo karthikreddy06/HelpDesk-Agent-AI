@@ -15,6 +15,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import re
 from typing import Any
 
 from langgraph.graph import END, StateGraph
@@ -427,6 +428,30 @@ class HelpdeskGraph:
         floor = max(settings.fallback_min_score, best - settings.fallback_score_margin)
         return [chunk for chunk in chunks if chunk.score is None or (chunk.score or 0.0) >= floor]
 
+    @staticmethod
+    def _has_policy_anchor(question: str, docs: list[dict]) -> bool:
+        """Allow an LLM to assess a weaker match when a subject word overlaps.
+
+        This accommodates speech homophones such as "annual leaf" while still
+        rejecting off-corpus questions with no matching subject terms.
+        """
+        generic = {
+            "what", "which", "when", "where", "who", "why", "how", "the", "for",
+            "and", "are", "does", "can", "should", "with", "about", "from",
+            "northwind", "labs", "company", "policy", "policie", "rule",
+            "information", "please", "tell", "your", "their", "have", "this",
+        }
+
+        def words(text: str) -> set[str]:
+            return {
+                token.rstrip("s") for token in re.findall(r"[a-z0-9]{3,}", text.lower())
+                if token.rstrip("s") not in generic
+            }
+
+        subjects = words(question)
+        evidence = words(" ".join(str(doc.get("text", "")) + " " + str(doc.get("section_title", "")) for doc in docs))
+        return bool(subjects & evidence)
+
     def _combined_fallback(self, state: AgentState, results: list[dict], docs: list[dict]) -> dict | None:
         """Compose exact retrieved policy text with authorized tool output.
 
@@ -540,6 +565,15 @@ class HelpdeskGraph:
             return update
         if not docs:
             return {"route": "insufficient"}
+        # A valid citation is not proof that the retrieved text answers the
+        # question. Weak matches must not be promoted by a cooperative LLM.
+        if (
+            state.get("intent") == "policy"
+            and not self._confident_chunks(docs)
+            and not self._has_policy_anchor(state.get("message", ""), docs)
+        ):
+            _trace(state, "answer", reason="weak_policy_evidence")
+            return {"route": "insufficient"}
         combined = state.get("intent") == "combined"
         llm_question = state.get("message", "")
         if combined:
@@ -630,7 +664,10 @@ class HelpdeskGraph:
                 return fallback
             return {"route": "refuse", "refusal_reason": "citation"}
         answer = grounded.answer.strip()
-        if not answer:
+        # Some structured small-model replies contain only a valid citation.
+        # Supply screened policy text instead of presenting a source ID as prose.
+        substantive = re.sub(r"\[[A-Z0-9-]+#[a-z0-9-]+#\d+\]", "", answer).strip(" \n\t.,;:!?")
+        if not substantive:
             if combined:
                 fallback = self._combined_fallback(state, results, docs)
                 if fallback is not None:

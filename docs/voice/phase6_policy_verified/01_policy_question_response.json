@@ -1,0 +1,94 @@
+{
+  "session_id": "fc4e96e6-c953-4f7d-abac-ef3c00779bf4",
+  "employee_id": "E102",
+  "answer": "Northwind Labs provides 24 days of annual leave per calendar year for full-time employees. Part-time employees have their entitlements prorated based on their approved work arrangement. Annual leave is separate from sick leave and work-from-home days. Employees must submit an annual leave request at least five business days before the requested start date and a manager approval is required before leave is marked approved in HR systems. Employees should not book nonrefundable travel before approval. Managers review requests according to staffing needs and existing approved leave. December 24 through December 26 and public holiday dates may require additional approval. HR may adjust an approval when operational coverage is affected. Approved changes are communicated to the employee and manager. Employees may request up to 12 work-from-home days per calendar year when their role and current workload permit remote work. Eligibility is confirmed by the employee's manager and HR. Work-from-home days are not a substitute for annual leave and do not reduce the annual leave balance. [POL-HR-001#annual-leave-entitlement#0] [POL-HR-001#requesting-annual-leave#0] [POL-HR-001#approvals-and-blackout-periods#0] [POL-HR-002#eligibility#0]",
+  "citations": [
+    {
+      "document_id": "POL-HR-001",
+      "document_version": "1.0",
+      "section_id": "annual-leave-entitlement",
+      "section_title": "Annual leave entitlement",
+      "chunk_index": 0,
+      "citation_id": "POL-HR-001#annual-leave-entitlement#0",
+      "score": 0.7072022002000171
+    },
+    {
+      "document_id": "POL-HR-001",
+      "document_version": "1.0",
+      "section_id": "requesting-annual-leave",
+      "section_title": "Requesting annual leave",
+      "chunk_index": 0,
+      "citation_id": "POL-HR-001#requesting-annual-leave#0",
+      "score": 0.4626029767002722
+    },
+    {
+      "document_id": "POL-HR-001",
+      "document_version": "1.0",
+      "section_id": "approvals-and-blackout-periods",
+      "section_title": "Approvals and blackout periods",
+      "chunk_index": 0,
+      "citation_id": "POL-HR-001#approvals-and-blackout-periods#0",
+      "score": 0.4540195744682105
+    },
+    {
+      "document_id": "POL-HR-002",
+      "document_version": "1.0",
+      "section_id": "eligibility",
+      "section_title": "Eligibility",
+      "chunk_index": 0,
+      "citation_id": "POL-HR-002#eligibility#0",
+      "score": 0.44610500424223276
+    }
+  ],
+  "trace": [
+    {
+      "node": "validate_input"
+    },
+    {
+      "node": "guard_input",
+      "blocked": false
+    },
+    {
+      "node": "classify_intent",
+      "intent": "policy"
+    },
+    {
+      "node": "retrieve_policy",
+      "chunks": 5
+    },
+    {
+      "node": "answer",
+      "citations": [
+        "POL-HR-001#annual-leave-entitlement#0",
+        "POL-HR-001#requesting-annual-leave#0",
+        "POL-HR-001#approvals-and-blackout-periods#0",
+        "POL-HR-002#eligibility#0"
+      ],
+      "mode": "grounded_llm"
+    },
+    {
+      "node": "redact_pii"
+    },
+    {
+      "node": "respond"
+    }
+  ],
+  "refusal": null,
+  "status": "completed",
+  "pending_ticket": null,
+  "awaiting_confirmation": false,
+  "error": null,
+  "intent": "policy",
+  "transcript": "What is the annual leave policy at Northwint Labs?",
+  "transcript_language": "en",
+  "audio_seconds": 2.855,
+  "spoken_confirmation_intent": null,
+  "stt_model": "base.en",
+  "audio_id": "7e18d515-c02f-4969-ac08-4d402d7bdde6",
+  "audio_url": "/api/voice/audio/7e18d515-c02f-4969-ac08-4d402d7bdde6?session_id=fc4e96e6-c953-4f7d-abac-ef3c00779bf4",
+  "audio_media_type": "audio/wav",
+  "audio_format": "wav",
+  "tts_provider": "piper",
+  "tts_error": null,
+  "elapsed_seconds": 43.17
+}
