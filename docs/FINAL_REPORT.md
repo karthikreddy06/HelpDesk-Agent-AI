@@ -49,6 +49,11 @@ The native Windows demo URL is `http://127.0.0.1:5173`; the API health and readi
 GitHub visibility is public. The owner directed that this upgrade not be pushed, so the new
 commit and source ZIP remain local pending a separate publication decision.
 
+Release verification update: the owner subsequently authorized a push if final checks pass.
+The final backend suite passed 177 with 1 skipped. Authenticated warm voice took 2.411 s with
+Groq, three citations and Piper audio. See `VOICE_RELEASE_PROFILE.md` for stage measurements
+and the qualified explanation of the earlier 51.88 s observation.
+
 The local application now supports employee login, PostgreSQL sessions and conversation history,
 employee profile, and owner-scoped ticket dashboard. See `ENTERPRISE_UPGRADE_REPORT.md` for
 current evidence, `AUTHENTICATED_QA.md` for 10 actual authenticated answers and provider

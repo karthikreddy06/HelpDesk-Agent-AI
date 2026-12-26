@@ -73,6 +73,23 @@ recovery flow, or external identity provider is included. Login rate limiting is
 so a scaled production deployment needs a shared limiter. Conversations persist visible history
 but are not fed back to the agent as privileged context. Production rollout needs HTTPS, real
 credential provisioning, network hardening, and independent security review.
-At the final publishing check, GitHub reported the existing repository as public. The owner
-instructed that it remain public and that no push be made. The enterprise upgrade is committed
-locally only; the remote remains at the preceding published commit.
+
+## Final release verification addendum
+
+After the focused voice investigation, the complete backend suite passed **177 tests, 1 skipped**
+in 82.69 s. A real warm authenticated HTTP voice request took **2.411 s**, returned Groq
+provider metadata, three citations and Piper audio. The detailed cold and warm stage profile is
+in [VOICE_RELEASE_PROFILE.md](VOICE_RELEASE_PROFILE.md). No provider configuration change was
+needed. The older 51.88 s voice exchange remains a valid observation with an unknown individual
+provider; backend logs show two Groq failure events without request timestamps.
+
+The final Git scan found no tracked `.env`, model weights, virtual environment, runtime database,
+or current local secret values in tracked files/history. One token-shaped history hit is a
+synthetic `SECRET_SAMPLES` literal in a security regression test, not a configured credential.
+The production synthetic-password refusal test passed. README contains 10 fresh authenticated
+evaluated questions, including two injection attempts and an unanswerable question with its
+corrected refusal evidence. Docker runtime and physical microphone verification of this
+upgraded build remain unverified.
+At the previous publishing checkpoint, GitHub reported the repository as public and the owner
+paused the push. The owner subsequently authorized release to the same public repository after
+the final security and regression gates. No visibility change is part of this release.

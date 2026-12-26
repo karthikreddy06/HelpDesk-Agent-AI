@@ -13,8 +13,8 @@ Budget: **₹0**. Deadline: **2026-12-27**; internal target: **2026-12-26**.
 > reproduced below. Two-way voice uses real local Whisper and Piper, with six archived audio
 > exchanges. The React frontend has live browser checks and the user reported a successful Chrome
 > microphone exchange. Docker runtime and GPU acceleration were not verified. Groq inference
-> was verified locally. GitHub is currently public; this upgrade remains local at the owner's
-> direction. See [the final report](docs/FINAL_REPORT.md) for exact counts and limits.
+> was verified locally. GitHub is public; the final release gate is recorded in
+> [the enterprise report](docs/ENTERPRISE_UPGRADE_REPORT.md).
 
 ## Current employee login and migration
 
@@ -381,7 +381,7 @@ docs/                  Phase reports and requirements traceability
 - Production identity provisioning, Docker runtime validation, GPU acceleration,
   and optional Edge TTS inference remain unverified. Local Groq inference was verified before
   this upgrade; the current authenticated evaluation records the actual provider per LLM answer.
-  The repository is public, and this upgrade has not been pushed at the owner's direction. Loom recording and application
+  The repository is public. Confirm the final remote commit before sharing. Loom recording and application
   submission are manual steps.
 - Voice STT can confuse spelled employee IDs and homophones. Clearly spoken employee numbers are
   normalized before the shared agent; uncertain transcription still needs user review in a real UI.

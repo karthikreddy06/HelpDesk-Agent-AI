@@ -271,3 +271,17 @@ voice module was rerun afterward.
 | Two-way voice | Real audio fixture through Whisper, agent, Piper; playable response fetched. Physical microphone on upgraded UI remains a manual recording check. |
 | Docker runtime | Compose configuration validates; local Docker Engine unavailable, so runtime is unverified. |
 | Submission | Private repo, source ZIP and Loom link must be verified in the final checklist. |
+
+## Final release gate (26 December 2026)
+
+| Mandatory assignment capability | Final evidence |
+|---|---|
+| Grounded HR/IT policy responses and citations | Fresh authenticated Q&A #1–3; three citations in warm HTTP voice request. |
+| Genuine MCP and PostgreSQL | E102 annual-balance FastMCP stdio call succeeded in 1.501 s; owner checks covered by backend suite. |
+| Employee authorization | E102/E105 owner-isolation tests; browser showed separate history and tickets. |
+| Prompt injection and PII defense | Q&A #7 refused; #8 explicitly rejected credential exfiltration; security regressions in 177-pass backend suite. |
+| Out-of-domain/unanswerable handling | Historical canonical #11 out-of-domain refusal; fresh #9 unanswerable rerun refused with zero citations. |
+| Confirmation-gated ticket creation | Live preview wrote zero tickets; confirmation wrote exactly one; My Tickets displayed it. |
+| Two-way voice | Real Whisper input, shared agent, Groq answer metadata and Piper output; warm authenticated HTTP smoke 2.411 s. |
+| Frontend and setup | 12 frontend tests and production build passed at enterprise checkpoint; 177 backend tests passed at release gate. |
+| Packaging and submission | Source ZIP refreshed after code/doc updates; Loom link and owner submission remain manual. |
