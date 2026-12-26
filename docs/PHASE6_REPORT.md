@@ -4,7 +4,7 @@ Validated locally on Windows with Python 3.11.0 and Ollama `qwen2.5:3b`. This re
 
 ## Executive summary
 
-The complete backend suite passed, the 12 canonical assignment questions met their expected outcomes with genuine local services, and the affected voice policy exchange passed with real Whisper and Piper. The frontend passed tests, static checks, build, and targeted Chrome desktop/mobile checks against the running backend. Docker Compose configuration parsed, but the Docker engine was unavailable, so container runtime remains unverified. Physical microphone capture, GitHub Actions, public repository, and Loom demonstration remain manual Phase 7 work.
+The complete backend suite passed, the 12 canonical assignment questions met their expected outcomes with genuine local services, and the affected voice policy exchange passed with real Whisper and Piper. The frontend passed tests, static checks, build, and targeted Chrome desktop/mobile checks against the running backend. Docker Compose configuration parsed, but the Docker engine was unavailable, so container runtime remains unverified. The user subsequently completed physical microphone capture successfully in Chrome. GitHub Actions, public repository, and Loom demonstration remain manual Phase 7 work.
 
 ## Test and integration results
 
@@ -91,15 +91,15 @@ For checks: `.\.venv\Scripts\python.exe -m pytest backend/tests -q`, `.\.venv\Sc
 | Genuine MCP/PostgreSQL and employee questions | **Verified** | Real stdio tools and E102 result; E105 denial. |
 | Injection defense, PII redaction, domain refusal | **Verified locally** | Suite and canonical cases; heuristic limits above. |
 | Ten or more actual sample Q&As | **Verified** | 12/12 expected outcomes, actual output in README and SAMPLE_QA_PHASE6. |
-| Two-way voice and shared guardrails | **Partially verified** | Six real synthetic-audio exchanges plus affected rerun; hardware mic pending. |
+| Two-way voice and shared guardrails | **Verified locally** | Six real synthetic-audio exchanges plus affected rerun; user also reported successful Chrome microphone, Whisper, grounded answer with three citations, and Piper playback. No recording of the manual test was supplied. |
 | Ticket creation bonus | **Verified** | Real MCP ticket write with preview, owner check and idempotency. |
 | Compose and `.env.example` | **Partially verified** | Static Compose check passed; engine/runtime blocked. |
 | GitHub repository readiness | **Partially verified** | Local checkpoint and CI workflow prepared; existing backup private; no push in Phase 6. |
 | Loom demo readiness | **Pending** | Script/plan exists; recording not made. |
-| Short submission write-up | **Partially verified** | README, phase reports and evidence prepared; final public links/manual results pending. |
+| Short submission write-up | **Partially verified** | README, phase reports and evidence prepared; final public links pending. |
 
 ## Manual microphone check and Phase 7 boundary
 
-The local application is left running at **http://127.0.0.1:5173**. Open it in Chrome or Edge, allow microphone access, select **Start recording**, say “What is the annual leave policy at Northwind Labs?”, stop recording, and wait for the transcript, cited answer, and playable reply. Confirm the transcript is accurate enough to answer; then test one unauthorized lookup or spoken confirmation if desired. Do not enter real employee data. If the page is unavailable after a reboot, use the native startup commands above. Record the observed result for the submission; this report does not claim hardware microphone verification.
+The user completed this test in Chrome: recording worked, Whisper recognized “Northwind Labs” as “North Wing Labs,” the agent understood the question, returned a grounded annual-leave answer with three citations, and Piper playback worked. Latency felt slow. The result is user-reported; no recording or manual timing trace was supplied. The subsequent focused profile and optimization are in [VOICE_PERFORMANCE_REPORT.md](VOICE_PERFORMANCE_REPORT.md). The local application remains at **http://127.0.0.1:5173**. Do not enter real employee data. If the page is unavailable after a reboot, use the native startup commands above.
 
-Phase 7 can proceed after the user performs that test. Container runtime, remote CI, public GitHub visibility, and Loom recording remain explicit submission tasks. No Phase 7 publishing was performed here.
+Phase 7 can proceed after this local checkpoint. Container runtime, remote CI, public GitHub visibility, and Loom recording remain explicit submission tasks. No Phase 7 publishing was performed here.

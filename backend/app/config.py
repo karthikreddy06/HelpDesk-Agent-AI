@@ -84,6 +84,7 @@ class Settings(BaseSettings):
     stt_compute_type: str = "int8"
     stt_language: str = "en"
     stt_beam_size: int = 1
+    stt_initial_prompt: str = ""
     stt_vad_filter: bool = True
     stt_cpu_threads: int = 2
     stt_timeout: float = 60.0

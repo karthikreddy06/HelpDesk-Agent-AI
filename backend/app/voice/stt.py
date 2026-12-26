@@ -102,6 +102,7 @@ class SpeechToText:
                     samples,
                     language=self.settings.stt_language,
                     beam_size=max(1, int(self.settings.stt_beam_size)),
+                    initial_prompt=self.settings.stt_initial_prompt or None,
                     vad_filter=bool(self.settings.stt_vad_filter),
                     condition_on_previous_text=False,
                     temperature=0.0,

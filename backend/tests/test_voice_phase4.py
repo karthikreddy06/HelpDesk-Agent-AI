@@ -207,6 +207,22 @@ def test_speech_text_redacts_pii_and_caps_length():
     assert len(spoken) <= 130
 
 
+def test_speech_excerpt_ends_at_a_sentence_without_changing_text_answer():
+    answer = (
+        "Northwind Labs provides 24 days of annual leave. "
+        "Employees request leave through the HR portal. "
+        "Further rules require manager approval. "
+        "[POL-HR-001#annual-leave-entitlement#0]"
+    )
+    spoken = speech_safe_text(answer, 105)
+    assert spoken == (
+        "Northwind Labs provides 24 days of annual leave. "
+        "Employees request leave through the H R portal."
+    )
+    assert "Further rules" in answer
+    assert "POL-HR-001" in answer
+
+
 def test_spoken_confirmation_intent_detection():
     assert spoken_confirmation_intent("yes") == "confirm"
     assert spoken_confirmation_intent("Yes, please go ahead and create it") == "confirm"

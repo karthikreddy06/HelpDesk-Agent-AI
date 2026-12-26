@@ -8,8 +8,8 @@ Budget: **₹0**. Deadline: **2026-12-27**; internal target: **2026-12-26**.
 > inference (verified here), Groq configuration/fallback, real MCP/PostgreSQL tools, hardened
 > guardrails, FastAPI, and a real 12-question canonical integration run whose actual output is
 > reproduced below. Two-way voice uses real local Whisper and Piper, with six archived audio
-> exchanges. The React frontend has live browser checks. Docker runtime, physical microphone
-> capture, real Groq inference, and public GitHub publication are not claimed. The GitHub backup
+> exchanges. The React frontend has live browser checks and the user reported a successful Chrome
+> microphone exchange. Docker runtime, real Groq inference, and public GitHub publication are not claimed. The GitHub backup
 > repository is private. See [the Phase 6 report](docs/PHASE6_REPORT.md) for exact counts and limits.
 
 ## Implemented capabilities
@@ -117,11 +117,12 @@ production authentication; keep this deployment local. For a release build, run 
 Frontend checks: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`.
 See [`docs/PHASE5_REPORT.md`](docs/PHASE5_REPORT.md) for actual browser results and screenshots.
 
-**Physical microphone check:** The local application is currently prepared at
-**http://127.0.0.1:5173**. In Chrome or Edge, allow microphone access, choose **Start recording**,
-ask “What is the annual leave policy at Northwind Labs?”, stop recording, and check the transcript,
-cited answer, and playable reply. This hardware test still needs to be performed by the user. If
-the services have stopped, follow the startup commands above and in the local migration report.
+**Physical microphone check:** The user completed this in Chrome: recording, Whisper transcription,
+a grounded annual-leave answer with three citations, and Piper playback worked. Whisper heard
+“North Wing Labs,” but the agent answered the intended question. The exchange felt slow; see the
+[focused latency report](docs/VOICE_PERFORMANCE_REPORT.md). The local application is at
+**http://127.0.0.1:5173**. If services have stopped, follow the startup commands above and in the
+local migration report.
 
 The project targets Python 3.11 and was verified locally on Windows with Python **3.11.0**.
 
@@ -327,7 +328,7 @@ docs/                  Phase reports and requirements traceability
 - All people, policies, tickets, and employee records are synthetic. Guardrails reduce risk but are
   not a claim of perfect security. Injection and PII screening are heuristic defense in depth; novel
   obfuscations and unlabelled free-text PII can pass.
-- Production authentication, real microphone capture verification, Docker runtime validation, real Groq
+- Production authentication, Docker runtime validation, real Groq
   inference, GitHub Actions, and GitHub/Loom publication remain pending after Phase 6. The
   existing GitHub backup is private; no public submission is claimed.
 - Voice STT can confuse spelled employee IDs and homophones. Clearly spoken employee numbers are

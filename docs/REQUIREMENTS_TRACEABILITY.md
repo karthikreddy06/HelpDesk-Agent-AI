@@ -236,7 +236,7 @@ the final assignment compliance matrix are in [PHASE6_REPORT.md](PHASE6_REPORT.m
 | MR3 MCP/PostgreSQL and employee access | **Verified** | Real stdio MCP, E102 self-answer, E105 denial and ticket database checks. |
 | MR4 Injection, PII and domain guardrails | **Verified locally** | 76 focused security tests after final fixes; canonical direct/indirect injection and domain refusals. Heuristic limitations remain. |
 | MR5 At least 10 actual answers | **Verified** | 12/12 expected outcomes; verbatim evidence in [SAMPLE_QA_PHASE6.md](SAMPLE_QA_PHASE6.md), outcomes in README. |
-| MR6 Two-way voice | **Partially verified** | Six Phase 4 synthetic-speech exchanges plus affected Phase 6 rerun with real Whisper/agent/Piper; physical microphone pending. |
+| MR6 Two-way voice | **Verified locally** | Six Phase 4 synthetic-speech exchanges plus affected Phase 6 rerun with real Whisper/agent/Piper. User reported successful Chrome microphone capture, grounded answer with three citations, and Piper playback; no manual recording was supplied. |
 | MR7 Shared guardrails | **Verified locally** | Voice transcript enters the same ChatService/graph; spoken injection, authorization and ticket gates covered by Phase 4 evidence and backend tests. |
 | MR8 Ticket bonus | **Verified** | Real MCP creation, preview/confirmation, duplicate ID and session ownership. |
 | MR9 Compose and environment | **Partially verified** | `.env.example` and `docker compose config --quiet` passed; engine unavailable for runtime. |
@@ -246,3 +246,6 @@ Frontend: 10/10 tests, TypeScript, ESLint, Vite build, and targeted desktop/mobi
 passed. The opt-in real Ollama test passed separately but took 832.86 seconds. Production demo
 session creation now fails closed; genuine production authentication is not implemented. A local
 Git checkpoint does not complete the public submission requirement.
+
+Focused post-Phase-6 voice latency measurements, GPU feasibility results, local configuration,
+and **36/36** affected voice regression tests: [VOICE_PERFORMANCE_REPORT.md](VOICE_PERFORMANCE_REPORT.md).

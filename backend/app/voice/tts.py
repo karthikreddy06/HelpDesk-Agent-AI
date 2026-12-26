@@ -58,8 +58,15 @@ def speech_safe_text(text: str, max_chars: int) -> str:
         cleaned = re.sub(rf"\b{re.escape(source)}\b", spoken, cleaned)
     cleaned = _WHITESPACE.sub(" ", cleaned).strip()
     if len(cleaned) > max_chars:
-        clipped = cleaned[:max_chars].rsplit(" ", 1)[0]
-        cleaned = f"{clipped}." if clipped else cleaned[:max_chars]
+        # Prefer a complete sentence in the spoken excerpt. The full grounded
+        # answer and all validated citations remain in the text response.
+        excerpt = cleaned[:max_chars]
+        sentence_ends = [match.end() for match in re.finditer(r"[.!?](?:\s|$)", excerpt)]
+        if sentence_ends and sentence_ends[-1] >= max_chars // 2:
+            cleaned = excerpt[:sentence_ends[-1]].strip()
+        else:
+            clipped = excerpt.rsplit(" ", 1)[0]
+            cleaned = f"{clipped}." if clipped else excerpt
     return cleaned
 
 
