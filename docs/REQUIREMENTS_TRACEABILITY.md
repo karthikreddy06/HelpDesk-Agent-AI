@@ -249,3 +249,13 @@ Git checkpoint does not complete the public submission requirement.
 
 Focused post-Phase-6 voice latency measurements, GPU feasibility results, local configuration,
 and **36/36** affected voice regression tests: [VOICE_PERFORMANCE_REPORT.md](VOICE_PERFORMANCE_REPORT.md).
+
+## Phase 7 submission preparation (2026-12-26)
+
+The final evidence and requirement-by-requirement status are in [FINAL_REPORT.md](FINAL_REPORT.md).
+MR1–MR8 have local evidence; MR9 has static Compose validation but no Docker engine runtime.
+MR10 remains incomplete for the assignment while the repository is private and no Loom recording
+exists. The [demo script](LOOM_DEMO_SCRIPT.md) and [application text](SUBMISSION.md) are ready;
+the owner must decide reviewer access or visibility and add a real Loom URL before submitting.
+The Phase 6 full-suite result predates the narrow voice optimization; only its affected 36-test
+voice module was rerun afterward.

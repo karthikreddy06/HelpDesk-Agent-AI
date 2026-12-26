@@ -1,16 +1,46 @@
 # HelpDesk-Agent-AI
 
-Production-oriented HR/IT helpdesk agent foundation for the fictional **Northwind Labs** company.
+An HR/IT helpdesk agent for the fictional **Northwind Labs** company, built for the GoAified AI Agent Engineer Intern take-home assignment. It answers policy questions with verifiable sources, retrieves authorized employee information, and handles voice requests through the same guarded workflow.
 Budget: **₹0**. Deadline: **2026-12-27**; internal target: **2026-12-26**.
 
-> **Status: Phase 6 local validation completed (2026-12-26).** The
+> **Status: Local implementation and validation completed (2026-12-26).** The
 > system includes real MiniLM/Qdrant retrieval, a compiled LangGraph, real Ollama structured
 > inference (verified here), Groq configuration/fallback, real MCP/PostgreSQL tools, hardened
 > guardrails, FastAPI, and a real 12-question canonical integration run whose actual output is
 > reproduced below. Two-way voice uses real local Whisper and Piper, with six archived audio
 > exchanges. The React frontend has live browser checks and the user reported a successful Chrome
-> microphone exchange. Docker runtime, real Groq inference, and public GitHub publication are not claimed. The GitHub backup
-> repository is private. See [the Phase 6 report](docs/PHASE6_REPORT.md) for exact counts and limits.
+> microphone exchange. Docker runtime, GPU acceleration, real Groq inference, and public GitHub publication are not claimed. The GitHub
+> repository remains private. See [the final report](docs/FINAL_REPORT.md) for exact counts and limits.
+
+## Screenshots
+
+| Policy answer and citations | Voice transcript and reply |
+|---|---|
+| ![Desktop policy answer with sources](docs/screenshots/phase5-desktop-policy.png) | ![Desktop voice exchange](docs/screenshots/phase5-desktop-voice.png) |
+
+| Ticket confirmation | Mobile layout |
+|---|---|
+| ![Ticket preview and confirmation](docs/screenshots/phase5-desktop-ticket.png) | ![Responsive mobile interface](docs/screenshots/phase5-mobile.png) |
+
+## Architecture and stack
+
+```mermaid
+flowchart LR
+    UI[React / TypeScript UI] --> API[FastAPI]
+    MIC[Microphone or audio upload] --> STT[Whisper STT]
+    STT --> API
+    API --> G[LangGraph: validate → guard → classify → route → answer → redact]
+    G --> R[MiniLM embeddings + Qdrant policy RAG]
+    G --> L[Ollama qwen2.5:3b]
+    G --> M[FastMCP scoped tools]
+    M --> DB[(PostgreSQL synthetic data)]
+    G --> API
+    API --> TTS[Piper TTS]
+    API --> UI
+    TTS --> UI
+```
+
+The stack is Python 3.11, FastAPI, LangGraph, LangChain Ollama, FastMCP, PostgreSQL, Qdrant, MiniLM, faster-whisper, Piper, and React/TypeScript/Vite. The graph validates input, screens direct and retrieved-content injections, classifies intent, retrieves policies or calls allowlisted MCP tools, validates citations, redacts PII, and responds. Employee authorization is enforced again inside the MCP server. Ticket creation passes through a server-held preview and explicit confirmation before a database write. These are defense-in-depth controls, not production authentication.
 
 ## Implemented capabilities
 
@@ -158,6 +188,11 @@ belong under `%USERPROFILE%\.cache\helpdesk-models`, outside Git. `STT_BEAM_SIZE
 local setting. Edge TTS remains disabled unless `TTS_PROVIDER=edge` and `TTS_EDGE_ENABLED=true` are
 both set.
 
+For a fresh local setup, run `ollama pull qwen2.5:3b` once, then follow the exact cached Whisper
+and Piper download commands in [LOCAL_MIGRATION_REPORT.md](docs/LOCAL_MIGRATION_REPORT.md).
+The local development profile uses CPU Whisper `int8`, a trusted `STT_INITIAL_PROMPT`, and a shorter
+spoken excerpt; the full cited answer stays on screen. Keep model weights outside Git.
+
 ### Docker / Compose
 
 ```bash
@@ -178,6 +213,8 @@ pipe was unavailable. `docker compose config --quiet` passed; image build and ru
 unverified. Exact follow-up commands are in the Phase 6 report.
 
 ## API example
+
+With FastAPI running, interactive endpoint schemas are at `http://127.0.0.1:8000/docs`.
 
 ```bash
 curl -s http://localhost:8000/api/health
@@ -230,67 +267,22 @@ while local Ollama is running.
 The archived Phase 3 `qwen2.5:0.5b` run remains in `docs/SAMPLE_QA_PHASE3.md` as historical evidence.
 The final 3B run above supersedes it for submission.
 
-## Tests and verification
+## Tests, performance, and evidence
 
-```bash
-make lint
-make test
+The complete backend suite ran on Python 3.11 **before the final narrow voice optimization**: **170 passed, 1 skipped**. The opt-in real Ollama inference test passed separately (**1 passed, 3 deselected**). After the voice changes, the affected voice module passed **36/36** and Ruff passed; the full backend suite was not repeated. Frontend checks passed: **10/10** tests, TypeScript typecheck, ESLint, and Vite production build. `npm audit` reported **zero** production and development advisories. The groups overlap, so these counts are not added together. The 12-question actual integration run above met **12/12 expected outcomes**.
+
+The user also verified the physical Chrome microphone path: recording, Whisper transcription, grounded annual-leave response with three citations, and Piper playback. A profiled policy voice request had a **39.1 s** warm baseline and **12.3 s** warm result after local tuning, but LLM output varied, so that difference is not a sustained causal speedup. The directly targeted warm stages improved from **3.4 to 2.6 s STT** and **4.6 to 2.5 s TTS**. Full cold/warm stage timings and GPU probe results are in [VOICE_PERFORMANCE_REPORT.md](docs/VOICE_PERFORMANCE_REPORT.md). The final compliance and security boundaries are in [FINAL_REPORT.md](docs/FINAL_REPORT.md); earlier phase results remain historical in their respective reports.
+
+```powershell
+$env:PYTHONPATH = 'backend'
+.\.venv\Scripts\python.exe -m pytest backend/tests -q
+.\.venv\Scripts\python.exe -m ruff check backend
+cd frontend
+npm run typecheck
+npm run lint
+npm test
+npm run build
 ```
-
-Observed in this workspace after the Phase 3 changes (Python 3.13.18, isolated module groups):
-
-```text
-ruff check backend: All checks passed!
-test_security_phase3.py ........................ 71 passed, 1 warning in 6.29s
-guardrails+security+api+llm+agent ............... 27 passed, 1 skipped, 1 warning in 2.75s
-test_rag_phase2.py .............................  3 passed, 1 warning in 69.76s
-test_authz + test_tickets + test_db_init ....... 19 passed, 1 warning in 1.14s
-test_mcp_server + test_agent_mcp_integration ... 11 passed, 1 warning in 23.92s
-test_mcp_sse.py ................................  1 passed, 1 warning in 3.17s
-# total: 132 passed, 1 skipped
-```
-
-The suite is run per group rather than in one process because loading the embedding model dominates
-runtime in this sandbox. `make sample-qa` additionally runs the 12 canonical questions for real
-(see above).
-
-The skipped test is the opt-in real-inference test. The suite includes real embedded PostgreSQL,
-real FastMCP subprocesses, real local Qdrant, real MiniLM embeddings, graph/guardrail/API tests, and
-clearly marked explicit fake-LLM unit tests. It does not use SQLite or mock the database/MCP boundary.
-
-Real Ollama structured inference was separately exercised with a CPU `qwen2.5:0.5b` model:
-
-```bash
-RUN_REAL_INFERENCE=1 LLM_PROVIDER=ollama LLM_FALLBACK_ENABLED=false \
-GROQ_API_KEY= OLLAMA_BASE_URL=http://127.0.0.1:11434 \
-OLLAMA_MODEL=qwen2.5:0.5b LLM_TIMEOUT=120 \
-python -m pytest backend/tests/test_llm_phase2.py -q
-# 4 passed, 1 warning in 12.96s
-```
-
-Additional real integration probes verified:
-
-- Qdrant ingestion: **12 documents / 60 chunks / 60 points**.
-- PostgreSQL → FastMCP → LangGraph: E102 annual **22 of 24 remaining (2 used)**, sick **11 of 12
-  (1 used)**, WFH **11 of 12 (1 used)**; cross-employee access denied.
-- Confirmation-gated ticket creation and status returned a real synthetic database ticket.
-- Combined policy + employee route returned validated citations and the real E102 balances.
-- Default FastAPI wiring returned HTTP 200 for health, readiness, demo session, policy chat,
-  citations, employee chat, ticket confirmation, and ticket creation.
-
-The default Ollama model remains configurable (default `qwen2.5:3b`). The 3B model could not be
-loaded in this approximately 1.9 GB-memory sandbox; only the 0.5B CPU run is claimed as verified.
-The later Windows migration and Phase 4 run verified real `qwen2.5:3b` CPU inference. Real Groq
-inference was not attempted because no Groq API key is configured.
-
-### Phase 4 Windows validation (2026-12-25)
-
-- `test_voice_phase4.py`: **35 passed** with real Whisper/Piper models where marked; some agent
-  boundary tests use an explicitly stubbed runner. The separate six-exchange evidence run used the
-  real graph, Ollama, Qdrant, MCP, and PostgreSQL.
-- Phase 3 security + guardrails + API + authorization + tickets: **93 passed**. See
-  [`docs/PHASE4_REPORT.md`](docs/PHASE4_REPORT.md) for exact commands, latencies, citations, ticket
-  database counts, and remaining limits.
 
 ## Configuration highlights
 
@@ -328,11 +320,17 @@ docs/                  Phase reports and requirements traceability
 - All people, policies, tickets, and employee records are synthetic. Guardrails reduce risk but are
   not a claim of perfect security. Injection and PII screening are heuristic defense in depth; novel
   obfuscations and unlabelled free-text PII can pass.
-- Production authentication, Docker runtime validation, real Groq
-  inference, GitHub Actions, and GitHub/Loom publication remain pending after Phase 6. The
-  existing GitHub backup is private; no public submission is claimed.
+- Production authentication, Docker runtime validation, GPU acceleration, real Groq inference,
+  and optional Edge TTS inference remain unverified. The repository remains private until the
+  owner approves public access or grants reviewers access. Loom recording and application
+  submission are manual steps.
 - Voice STT can confuse spelled employee IDs and homophones. Clearly spoken employee numbers are
   normalized before the shared agent; uncertain transcription still needs user review in a real UI.
 - See [`docs/PHASE3_REPORT.md`](docs/PHASE3_REPORT.md) for Phase 3 hardening evidence and known
   limitations, [`docs/PHASE2_REPORT.md`](docs/PHASE2_REPORT.md) for Phase 2 evidence, and
   [`docs/REQUIREMENTS_TRACEABILITY.md`](docs/REQUIREMENTS_TRACEABILITY.md) for requirement status.
+
+## License
+
+The project source is released under the [MIT License](LICENSE). Third-party dependencies and
+model weights retain their own licenses; model weights are not included in this repository.
