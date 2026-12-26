@@ -73,5 +73,6 @@ recovery flow, or external identity provider is included. Login rate limiting is
 so a scaled production deployment needs a shared limiter. Conversations persist visible history
 but are not fed back to the agent as privileged context. Production rollout needs HTTPS, real
 credential provisioning, network hardening, and independent security review.
-At the final publishing check, GitHub reported the existing repository as public. The push is
-held pending owner approval to change visibility, as required by the submission instructions.
+At the final publishing check, GitHub reported the existing repository as public. The owner
+instructed that it remain public and that no push be made. The enterprise upgrade is committed
+locally only; the remote remains at the preceding published commit.

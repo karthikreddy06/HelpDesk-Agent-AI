@@ -46,6 +46,9 @@ The Phase 7 scan covered **167 tracked files and 272 historical Git objects**. N
 The native Windows demo URL is `http://127.0.0.1:5173`; the API health and readiness endpoints are on port 8000. The [README](../README.md) contains setup, actual sample answers, screenshots, architecture and API instructions. This repository carries an MIT license for its own source code; third-party models and dependencies retain their own terms.
 # 26 December enterprise upgrade addendum
 
+GitHub visibility is public. The owner directed that this upgrade not be pushed, so the new
+commit and source ZIP remain local pending a separate publication decision.
+
 The local application now supports employee login, PostgreSQL sessions and conversation history,
 employee profile, and owner-scoped ticket dashboard. See `ENTERPRISE_UPGRADE_REPORT.md` for
 current evidence, `AUTHENTICATED_QA.md` for 10 actual authenticated answers and provider
