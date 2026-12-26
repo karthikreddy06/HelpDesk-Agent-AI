@@ -16,6 +16,7 @@ _TRACE_KEYS = {
     "tool",
     "tools",
     "mode",
+    "provider",
     "intent",
     "error",
     "reason",
@@ -80,7 +81,7 @@ def sanitize_trace(trace: Any) -> list[dict]:
                         item for item in value if isinstance(item, str) and _CITATION.fullmatch(item)
                     ]
                 continue
-            if key in {"mode", "intent", "error", "reason"}:
+            if key in {"mode", "provider", "intent", "error", "reason"}:
                 token = _token(value)
                 if token is not None:
                     cleaned[key] = token

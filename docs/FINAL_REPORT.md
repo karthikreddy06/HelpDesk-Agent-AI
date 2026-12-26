@@ -44,3 +44,11 @@ The Phase 7 scan covered **167 tracked files and 272 historical Git objects**. N
 4. If Docker runtime proof is required, start Docker Desktop and run the exact commands in [PHASE6_REPORT.md](PHASE6_REPORT.md). Resolve any resulting failures before claiming Compose runtime success.
 
 The native Windows demo URL is `http://127.0.0.1:5173`; the API health and readiness endpoints are on port 8000. The [README](../README.md) contains setup, actual sample answers, screenshots, architecture and API instructions. This repository carries an MIT license for its own source code; third-party models and dependencies retain their own terms.
+# 26 December enterprise upgrade addendum
+
+The local application now supports employee login, PostgreSQL sessions and conversation history,
+employee profile, and owner-scoped ticket dashboard. See `ENTERPRISE_UPGRADE_REPORT.md` for
+current evidence, `AUTHENTICATED_QA.md` for 10 actual authenticated answers and provider
+metadata, and `SECURITY_DESIGN.md` for the auth boundary. The prior Phase 7 evidence below
+predates this upgrade and remains historical. A physical microphone test was reported earlier;
+the upgraded audio fixture passed Whisper → agent → Piper with HTTP 200 and playable audio.

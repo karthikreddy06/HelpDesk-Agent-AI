@@ -4,7 +4,7 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { ArrowRight, AudioLines, Check, CircleHelp, FileAudio, Headphones, Menu, Mic, Pause, Plus, RotateCcw, Send, ShieldCheck, Square, Upload, X } from 'lucide-react'
 import { api, ApiError, validateAudio } from './api'
-import type { ChatResponse, Citation, DemoSession, Readiness, VoiceStatus } from './api'
+import type { ChatResponse, Citation, DemoSession, Readiness, VoiceStatus, Employee, Conversation, Ticket } from './api'
 
 type Message = {
   id: number; role: 'user' | 'assistant'; text: string; channel: 'text' | 'voice'
@@ -48,7 +48,39 @@ function TicketPreview({ data, onConfirm, onCancel, disabled }: { data: Record<s
 }
 
 export default function App() {
+  const [employee, setEmployee] = useState<Employee | null>(null)
+  const [checking, setChecking] = useState(true)
+  const [identifier, setIdentifier] = useState('')
+  const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+  useEffect(() => { void api.me().then(setEmployee).catch(() => {}).finally(() => setChecking(false)) }, [])
+  useEffect(() => { const expired = () => { setEmployee(null); setPassword(''); setError('Your session expired. Sign in again.') }; window.addEventListener('helpdesk-session-expired', expired); return () => window.removeEventListener('helpdesk-session-expired', expired) }, [])
+  const login = async (event: FormEvent) => {
+    event.preventDefault(); setError(''); setLoading(true)
+    try { setEmployee(await api.login(identifier, password)); setPassword('') }
+    catch (cause) { setError(errorText(cause)) }
+    finally { setLoading(false) }
+  }
+  const logout = async () => { try { await api.logout() } finally { setEmployee(null); setPassword('') } }
+  if (checking) return <main className="login-page"><p role="status">Restoring your session…</p></main>
+  if (!employee) return <main className="login-page"><form className="login-card" onSubmit={event => void login(event)}>
+    <div className="login-brand">N<span>.</span> <strong>northwind labs</strong></div>
+    <small>EMPLOYEE EXPERIENCE</small><h1>Welcome back</h1><p>Sign in to your HR and IT helpdesk.</p>
+    <label htmlFor="identifier">Employee ID or work email</label><input id="identifier" autoComplete="username" required value={identifier} onChange={event => setIdentifier(event.target.value)} />
+    <label htmlFor="password">Password</label><div className="password-field"><input id="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)} /><button type="button" onClick={() => setShowPassword(value => !value)}>{showPassword ? 'Hide' : 'Show'}</button></div>
+    {error && <p role="alert" className="login-error">{error}</p>}<button className="primary login-submit" disabled={loading}>{loading ? 'Signing in…' : 'Sign in'}</button>
+    <p className="demo-hint">Local evaluation accounts are documented in the README.</p>
+  </form></main>
+  return <Workspace employee={employee} onLogout={() => void logout()} />
+}
+
+function Workspace({ employee, onLogout }: { employee: Employee; onLogout: () => void }) {
   const [session, setSession] = useState<DemoSession | null>(null)
+  const [history, setHistory] = useState<Conversation[]>([])
+  const [tickets, setTickets] = useState<Ticket[]>([])
+  const [view, setView] = useState<'chat' | 'tickets' | 'profile'>('chat')
   const [messages, setMessages] = useState<Message[]>([])
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
@@ -114,27 +146,42 @@ export default function App() {
     sessionAbortRef.current = controller
     try {
       const result = await api.createSession(controller.signal)
-      if (generation === generationRef.current) setSession(result)
+      if (generation === generationRef.current) { setSession(result); setView('chat'); void api.conversations().then(setHistory).catch(() => {}) }
     } catch (cause) {
       if (generation === generationRef.current && !(cause instanceof DOMException && cause.name === 'AbortError')) setError(errorText(cause))
     } finally { if (generation === generationRef.current) setSessionLoading(false) }
   }, [clearAudio, stopRecording])
 
+  const openConversation = useCallback(async (id: string) => {
+    generationRef.current += 1
+    abortRef.current?.abort(); stopRecording(); clearAudio(); setError(''); setBusy(false)
+    try {
+      const saved = await api.conversation(id)
+      setSession({ session_id: saved.conversation_id, employee_id: employee.employee_id, demo: false, warning: '' })
+      const items: Message[] = saved.messages.map(item => ({ id: nowId(), role: item.role, channel: item.channel, text: item.content, citations: item.citations, status: item.status }))
+      const last = items.at(-1)
+      if (last?.role === 'assistant' && saved.pending_ticket) { last.pending = saved.pending_ticket; last.awaiting = true }
+      setMessages(items); setView('chat'); setSidebarOpen(false)
+      setSessionLoading(false)
+    } catch (cause) { setError(errorText(cause)) }
+  }, [clearAudio, employee.employee_id, stopRecording])
+
   useEffect(() => {
-    void newSession()
+    void api.conversations().then(items => { setHistory(items); if (items.length) void openConversation(items[0].conversation_id); else void newSession() }).catch(() => void newSession())
     void refreshStatus()
     const interval = window.setInterval(() => { void refreshStatus() }, 45_000)
     return () => { generationRef.current++; abortRef.current?.abort(); sessionAbortRef.current?.abort(); stopRecording(); urlsRef.current.forEach(url => URL.revokeObjectURL(url)); window.clearInterval(interval) }
-  }, [newSession, refreshStatus, stopRecording])
+  }, [newSession, openConversation, refreshStatus, stopRecording])
   useEffect(() => { messageEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }) }, [messages, busy])
 
   const receive = useCallback(async (response: ChatResponse, channel: 'text' | 'voice', transcript?: string, sourceId?: number, generation?: number) => {
     if (generation !== generationRef.current) return
-    if (response.session_id !== session?.session_id || response.employee_id !== session.employee_id) throw new Error('The service returned a different demo session. Start a new conversation.')
+    if (response.session_id !== session?.session_id || response.employee_id !== session.employee_id) throw new Error('The service returned a different conversation. Start a new conversation.')
     const voice = channel === 'voice' ? response as typeof response & { audio_url?: string | null; tts_error?: { message?: string } | null } : null
     const assistantId = nowId()
     if (transcript) setMessages(items => items.map(item => item.id === sourceId ? { ...item, text: transcript } : item))
     setMessages(items => [...items, { id: assistantId, role: 'assistant', channel, text: response.answer, citations: response.citations || [], pending: response.pending_ticket, awaiting: response.awaiting_confirmation, status: response.status, audioUrl: voice?.audio_url, ttsError: voice?.tts_error?.message }])
+    void api.conversations().then(setHistory).catch(() => {})
     if (voice?.audio_url) {
       try {
         const blob = await api.audio(voice.audio_url, session.session_id)
@@ -239,26 +286,32 @@ export default function App() {
     <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`} aria-label="Main navigation">
       <div className="brand"><span className="brand-mark">N<span>.</span></span><div><strong>northwind <span>labs</span></strong><small>EMPLOYEE EXPERIENCE</small></div><button className="close-sidebar" aria-label="Close navigation" onClick={() => setSidebarOpen(false)}><X size={19} /></button></div>
       <div className="sidebar-section-label">WORKSPACE</div>
-      <div className="nav-current"><AudioLines size={18} /><span>AI Helpdesk</span><span className="nav-dot" /></div>
+      <button className="nav-current nav-button" onClick={() => { setView('chat'); setSidebarOpen(false) }}><AudioLines size={18} /><span>AI Helpdesk</span><span className="nav-dot" /></button>
       <button className="new-conversation" disabled={confirming} onClick={() => { setSidebarOpen(false); void newSession() }}><Plus size={17} /> New conversation</button>
       <div className="sidebar-divider" />
-      <div className="sidebar-section-label">THIS SESSION</div>
-      <div className="session-card"><span className="session-avatar">{session?.employee_id?.slice(-2) ?? '—'}</span><div><strong>{session ? `Employee ${session.employee_id}` : 'No active session'}</strong><small>Synthetic demo identity</small></div></div>
-      <p className="session-note">Demo identity is for evaluation only. It is not production authentication.</p>
+      <div className="sidebar-section-label">YOUR CONVERSATIONS</div>
+      <div className="history-list">{history.map(item => <div className="history-item" key={item.conversation_id}><button className={session?.session_id === item.conversation_id ? 'selected' : ''} onClick={() => void openConversation(item.conversation_id)} title={item.title}>{item.title}</button><button aria-label={`Rename ${item.title}`} onClick={() => { const title = window.prompt('Conversation title', item.title); if (title?.trim()) void api.renameConversation(item.conversation_id, title).then(() => api.conversations().then(setHistory)) }}>✎</button><button aria-label={`Delete ${item.title}`} onClick={() => { if (window.confirm(`Delete “${item.title}”?`)) void api.deleteConversation(item.conversation_id).then(async () => { const remaining = await api.conversations(); setHistory(remaining); if (session?.session_id === item.conversation_id) { if (remaining.length) void openConversation(remaining[0].conversation_id); else void newSession() } }) }}>×</button></div>)}</div>
+      <button className="sidebar-link" onClick={() => { setView('tickets'); setSidebarOpen(false); void api.tickets().then(setTickets).catch(cause => setError(errorText(cause))) }}>My Tickets</button>
+      <button className="sidebar-link" onClick={() => { setView('profile'); setSidebarOpen(false) }}>My Profile</button>
+      <div className="session-card"><span className="session-avatar">{employee.employee_id.slice(-2)}</span><div><strong>{employee.full_name}</strong><small>{employee.employee_id} · {employee.department}</small></div></div>
+      <button className="sidebar-link" onClick={onLogout}>Logout</button>
       <div className="sidebar-bottom"><div className="sidebar-security"><ShieldCheck size={16} /> HR & IT information only</div><small>Northwind Labs · Internal demo</small></div>
     </aside>
     <main className="main-content">
-      <header className="topbar"><div className="topbar-title"><button className="mobile-menu" aria-label="Open navigation" onClick={() => setSidebarOpen(true)}><Menu size={20} /></button><div><span className="eyebrow">NORTHWIND LABS / SUPPORT</span><h1>AI Helpdesk</h1><small className="topbar-subtitle">Secure HR & IT Assistant</small></div></div><div className="topbar-right"><div className="status-group"><span className={`status-pill ${health && readiness?.ready ? 'online' : 'offline'}`} title={health ? readiness?.ready ? 'All backend checks passed' : 'Backend reachable; some dependencies unavailable' : 'Backend unavailable'}><i />{health && readiness?.ready ? 'Services ready' : health ? 'Limited service' : 'Disconnected'}</span><span className={`status-pill ${voiceAvailable && voiceStatus?.tts.available ? 'online' : 'offline'}`} title={voiceAvailable ? voiceStatus?.tts.available ? 'Speech input and output available' : 'Speech input available; reply audio unavailable' : 'Voice unavailable'}><i />Voice {voiceAvailable && voiceStatus?.tts.available ? 'ready' : 'unavailable'}</span></div><span className="topbar-avatar">{session?.employee_id?.slice(-2) ?? '—'}</span></div></header>
+      <header className="topbar"><div className="topbar-title"><button className="mobile-menu" aria-label="Open navigation" onClick={() => setSidebarOpen(true)}><Menu size={20} /></button><div><span className="eyebrow">NORTHWIND LABS / SUPPORT</span><h1>{view === 'chat' ? 'AI Helpdesk' : view === 'tickets' ? 'My Tickets' : 'My Profile'}</h1><small className="topbar-subtitle">Welcome, {employee.full_name}</small></div></div><div className="topbar-right"><div className="status-group"><span className={`status-pill ${health && readiness?.ready ? 'online' : 'offline'}`} title={health ? readiness?.ready ? 'All backend checks passed' : 'Backend reachable; some dependencies unavailable' : 'Backend unavailable'}><i />{health && readiness?.ready ? 'Services ready' : health ? 'Limited service' : 'Disconnected'}</span><span className={`status-pill ${voiceAvailable && voiceStatus?.tts.available ? 'online' : 'offline'}`} title={voiceAvailable ? voiceStatus?.tts.available ? 'Speech input and output available' : 'Speech input available; reply audio unavailable' : 'Voice unavailable'}><i />Voice {voiceAvailable && voiceStatus?.tts.available ? 'ready' : 'unavailable'}</span></div><span className="topbar-avatar">{employee.employee_id.slice(-2)}</span></div></header>
+      {view === 'profile' && <section className="enterprise-panel"><h2>My Profile</h2><dl><dt>Name</dt><dd>{employee.full_name}</dd><dt>Employee ID</dt><dd>{employee.employee_id}</dd><dt>Department</dt><dd>{employee.department ?? 'Not assigned'}</dd><dt>Role</dt><dd>{employee.role}</dd><dt>Work email</dt><dd>{employee.email}</dd></dl></section>}
+      {view === 'tickets' && <section className="enterprise-panel"><div className="panel-heading"><h2>My Tickets</h2><button onClick={() => void api.tickets().then(setTickets).catch(cause => setError(errorText(cause)))}>Refresh</button></div>{error && <p role="alert">{error}</p>}{!tickets.length ? <p>No tickets found for your account.</p> : tickets.map(item => <details className="ticket-row" key={item.ticket_id}><summary><strong>{item.subject}</strong><span>{item.status}</span><small>{item.ticket_id} · {new Date(item.created_at).toLocaleString()}</small></summary><p>{item.description}</p></details>)}</section>}
+      {view === 'chat' && <>
       <div className="workspace"><div className="conversation-heading"><div><span className="section-kicker">YOUR CONVERSATION</span><h2>How can we help today?</h2><p>Ask about company policies, your records, or IT support.</p></div><div className="conversation-badge"><ShieldCheck size={15} /> Secure demo workspace</div></div>
         {error && <div className="error-banner" role="alert"><span>{error}</span><div><button onClick={() => { setError(''); if (retryText) void submitText(retryText.text, retryText.confirmed); else { void refreshStatus(); if (!session) void newSession() } }}><RotateCcw size={14} /> Retry</button><button aria-label="Dismiss error" onClick={() => setError('')}><X size={16} /></button></div></div>}
         <section className="messages" aria-label="Conversation" aria-live="polite">
-          {!messages.length && <div className="welcome"><div className="welcome-icon"><Headphones size={25} /></div><span className="welcome-kicker">WELCOME TO NORTHWIND SUPPORT</span><h3>Answers when you need them.</h3><p>Get help with HR policies, leave, company IT and support tickets. Every policy answer links back to its source.</p><div className="suggestion-grid">{suggestions.map(item => <button key={item.title} disabled={!session || busy} onClick={() => void submitText(item.prompt)}><small>{item.category}</small><span>{item.title}<ArrowRight size={16} /></span></button>)}</div></div>}
+          {!messages.length && <div className="welcome"><div className="welcome-icon"><Headphones size={25} /></div><span className="welcome-kicker">WELCOME TO NORTHWIND SUPPORT</span><h3>Answers when you need them.</h3><p>Get help with HR policies, leave, company IT and support tickets. Every policy answer links back to its source.</p><div className="suggestion-grid">{suggestions.map(item => <button key={item.title} disabled={!session || busy} onClick={() => void submitText(item.prompt.replaceAll('E102', employee.employee_id))}><small>{item.category}</small><span>{item.title}<ArrowRight size={16} /></span></button>)}</div></div>}
           {messages.map(item => <article className={`message ${item.role}`} key={item.id}><span className="message-avatar">{item.role === 'assistant' ? 'N' : session?.employee_id?.slice(-2) ?? 'ME'}</span><div className="message-content"><div className="message-meta"><strong>{item.role === 'assistant' ? 'Northwind AI' : 'You'}</strong><span>{item.channel === 'voice' ? 'Voice' : 'Text'}</span></div><div className="message-body">{item.role === 'assistant' ? <ReactMarkdown remarkPlugins={[remarkGfm]}>{item.text}</ReactMarkdown> : <p>{item.text}</p>}</div>{item.role === 'assistant' && <><CitationList citations={item.citations ?? []} />{item.awaiting && item.pending && item.id === pending?.id && <TicketPreview data={item.pending} disabled={busy} onConfirm={() => void submitText('yes', true)} onCancel={() => void submitText('no')} />}{item.ttsError && <p className="inline-note">Spoken reply unavailable: {item.ttsError}</p>}{item.audioUrl && audioUrls[item.id] && <div className="audio-reply"><audio ref={element => { audioRefs.current[item.id] = element }} src={audioUrls[item.id]} controls preload="none" onEnded={() => setPlayingId(null)} aria-label="Spoken assistant reply" /><button type="button" onClick={() => void toggleAudio(item.id)}>{playingId === item.id ? <Pause size={15} /> : <AudioLines size={15} />}{playingId === item.id ? 'Pause' : 'Replay'}</button><button type="button" onClick={() => { const element = audioRefs.current[item.id]; element?.pause(); if (element) element.currentTime = 0; setPlayingId(null) }}><Square size={13} /> Stop</button></div>}</>}</div></article>)}
           {busy && <div className="thinking" role="status"><span className="thinking-dot" /><span>{confirming ? 'Confirming ticket…' : 'Working on your request…'}</span>{!confirming && <button type="button" onClick={() => { abortRef.current?.abort(); setBusy(false); setError('Request cancelled. You can try again.') }}>Cancel</button>}</div>}
           <div ref={messageEndRef} />
         </section>
         <div className="composer-wrap"><form className="composer" onSubmit={onSubmit}><textarea aria-label="Message" placeholder={sessionLoading ? 'Starting demo session…' : session ? 'Ask a question or describe what you need…' : 'Start a new session to continue…'} value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={onKeyDown} maxLength={4000} disabled={!session || busy || recording} rows={2} /><div className="composer-actions"><div><button type="button" className={`tool-button ${recording ? 'recording' : ''}`} aria-label={recording ? 'Stop recording' : 'Start recording'} title={recording ? 'Stop recording' : 'Start recording'} onClick={() => recording ? stopRecording() : void startRecording()} disabled={!session || busy || (!voiceAvailable && !recording)}>{recording ? <Square size={17} /> : <Mic size={18} />}</button><button type="button" className="tool-button" aria-label="Upload audio" title="Upload audio" onClick={() => fileRef.current?.click()} disabled={!session || busy || recording || !voiceAvailable}><Upload size={18} /></button><input ref={fileRef} type="file" accept=".wav,.webm,.ogg,.mp3,.flac,.m4a,audio/*" onChange={onUpload} className="sr-only" aria-label="Choose audio file" />{recording && <span className="recording-time"><i /> Recording {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</span>}</div><button className="send-button" type="submit" aria-label="Send message" disabled={!draft.trim() || !session || busy || recording}><Send size={17} /></button></div></form><p className="composer-hint"><span><FileAudio size={13} /> Voice: up to {voiceStatus?.stt.max_seconds ?? 60}s · {((voiceStatus?.stt.max_bytes ?? 5_000_000) / 1_000_000).toFixed(0)} MB</span><span>Enter to send · Shift+Enter for a new line</span></p></div>
-      </div>
+      </div></>}
     </main>
   </div>
 }

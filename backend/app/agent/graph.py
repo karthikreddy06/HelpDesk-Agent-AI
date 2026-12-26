@@ -664,6 +664,11 @@ class HelpdeskGraph:
                 return fallback
             return {"route": "refuse", "refusal_reason": "citation"}
         answer = grounded.answer.strip()
+        # A model can attach an unrelated retrieved citation to an explicit
+        # admission that the answer is absent. Never present that as grounded.
+        if re.search(r"\b(?:does not|do not|did not|cannot|can't)\s+(?:provide|contain|include|find|locate)\b|\bno\s+(?:information|evidence|policy)\b", answer.lower()):
+            _trace(state, "answer", reason="insufficient_evidence")
+            return {"route": "refuse", "refusal_reason": "insufficient_evidence"}
         # Some structured small-model replies contain only a valid citation.
         # Supply screened policy text instead of presenting a source ID as prose.
         substantive = re.sub(r"\[[A-Z0-9-]+#[a-z0-9-]+#\d+\]", "", answer).strip(" \n\t.,;:!?")
@@ -684,7 +689,8 @@ class HelpdeskGraph:
             tool_text = self._format_tool_results(results).strip()
             if tool_text and tool_text not in answer:
                 answer = f"{answer}\n\n{tool_text}"
-        _trace(state, "answer", mode="grounded_llm", citations=[c.citation_id for c in citations])
+        _trace(state, "answer", mode="grounded_llm", provider=_provider,
+               citations=[c.citation_id for c in citations])
         return {
             "route": "redact_pii",
             "answer": answer,

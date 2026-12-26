@@ -217,6 +217,7 @@ class VoiceService:
         session_id: str | None,
         employee_id: str | None,
         speak_reply: bool = True,
+        authenticated_employee_id: str | None = None,
     ) -> dict:
         """Full exchange: audio → transcript → existing chat pipeline → speech."""
         from app.api import ChatRequest
@@ -233,7 +234,12 @@ class VoiceService:
             # Honored only when this session already holds a pending ticket.
             confirmed=intent == "confirm",
         )
-        response = await self.chat_service.chat(request)
+        if authenticated_employee_id is None:
+            response = await self.chat_service.chat(request)
+        else:
+            response = await self.chat_service.chat(
+                request, authenticated_employee_id=authenticated_employee_id, channel="voice"
+            )
         payload = response.model_dump()
         payload["transcript"] = transcript
         if message != transcript:

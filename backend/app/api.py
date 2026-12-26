@@ -3,13 +3,14 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import secrets
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from threading import Lock
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
@@ -76,6 +77,15 @@ class SpeakResponse(BaseModel):
     provider: str
     characters: int
     duration_seconds: float | None = None
+
+
+class LoginRequest(BaseModel):
+    identifier: str = Field(min_length=1, max_length=160)
+    password: str = Field(min_length=1, max_length=256)
+
+
+class RenameRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=100)
 
 
 @dataclass
@@ -172,8 +182,22 @@ class ChatService:
             self._graph = build_graph()
         return await self._graph.ainvoke(state)
 
-    async def chat(self, request: ChatRequest) -> ChatResponse:
-        if request.session_id:
+    async def chat(self, request: ChatRequest, *, authenticated_employee_id: str | None = None,
+                   channel: str = "text") -> ChatResponse:
+        employee_mode = get_settings().auth_mode == "employee"
+        if employee_mode:
+            from app import enterprise
+
+            if not authenticated_employee_id or request.employee_id:
+                raise HTTPException(status_code=403, detail="Employee identity is session-bound.")
+            saved = enterprise.conversation(authenticated_employee_id, request.session_id,
+                                            create=not request.session_id)
+            if not saved:
+                raise HTTPException(status_code=404, detail="Conversation not found.")
+            session = DemoSession(session_id=saved["conversation_id"],
+                                  employee_id=authenticated_employee_id,
+                                  pending_ticket=saved["pending_ticket"], citations=saved["citations"])
+        elif request.session_id:
             try:
                 session = self.store.get(request.session_id)
             except KeyError:
@@ -231,7 +255,13 @@ class ChatService:
         if safe_result.get("error") is not None:
             safe_result["error"] = sanitize_error(safe_result.get("error"))
         safe_result = redact_pii(safe_result)
-        return self._response(session, safe_result)
+        response = self._response(session, safe_result)
+        if employee_mode:
+            from app import enterprise
+
+            enterprise.save_exchange(session.employee_id, session.session_id,
+                                     redact_text(request.message), response.model_dump(), channel)
+        return response
 
     async def process_transcript(
         self, session_id: str, transcript: str, *, confirmed: bool = False
@@ -271,6 +301,20 @@ def create_app(
     # Injected in tests; otherwise built lazily from the real speech models.
     app.state.voice_service_factory = voice_service
 
+    def _employee(request: Request, *, csrf: bool = False) -> str:
+        from app import enterprise
+
+        if get_settings().auth_mode != "employee":
+            raise HTTPException(status_code=404, detail="Employee login is disabled.")
+        token = request.cookies.get(enterprise.COOKIE)
+        employee_id = enterprise.session_employee(token)
+        if not employee_id:
+            raise HTTPException(status_code=401, detail="Authentication required.")
+        if csrf and not secrets.compare_digest(request.headers.get("x-csrf-token", ""),
+                                                enterprise.csrf_token(token)):
+            raise HTTPException(status_code=403, detail="Invalid CSRF token.")
+        return employee_id
+
     @app.exception_handler(RequestValidationError)
     async def invalid_request(_request, _exc):
         # FastAPI's default validation response can echo submitted values.
@@ -290,8 +334,101 @@ def create_app(
             result = {"ready": False, "checks": {"error": False}}
         return JSONResponse(result, status_code=200 if result.get("ready") else 503)
 
+    @app.post("/api/auth/login")
+    async def login(payload: LoginRequest, request: Request, response: Response):
+        from app import enterprise
+
+        if get_settings().auth_mode != "employee":
+            raise HTTPException(status_code=404, detail="Employee login is disabled.")
+        result = enterprise.authenticate(payload.identifier, payload.password,
+                                         request.client.host if request.client else "local")
+        if not result:
+            raise HTTPException(status_code=401, detail="Invalid credentials.")
+        token, profile = result
+        response.set_cookie(enterprise.COOKIE, token, httponly=True, samesite="lax",
+                            secure=get_settings().is_production, max_age=8 * 3600, path="/")
+        return {"employee": profile, "csrf_token": enterprise.csrf_token(token)}
+
+    @app.get("/api/auth/me")
+    async def me(request: Request):
+        from app import enterprise
+
+        employee_id = _employee(request)
+        return {"employee": enterprise.profile(employee_id),
+                "csrf_token": enterprise.csrf_token(request.cookies[enterprise.COOKIE])}
+
+    @app.post("/api/auth/logout")
+    async def logout(request: Request, response: Response):
+        from app import enterprise
+
+        _employee(request, csrf=True)
+        enterprise.revoke(request.cookies[enterprise.COOKIE])
+        response.delete_cookie(enterprise.COOKIE, path="/")
+        return {"ok": True}
+
+    @app.get("/api/profile")
+    async def my_profile(request: Request):
+        from app import enterprise
+
+        return enterprise.profile(_employee(request))
+
+    @app.get("/api/conversations")
+    async def list_conversations(request: Request):
+        from app import enterprise
+
+        return enterprise.conversations(_employee(request))
+
+    @app.post("/api/conversations")
+    async def new_conversation(request: Request):
+        from app import enterprise
+
+        return enterprise.conversation(_employee(request, csrf=True), create=True)
+
+    @app.get("/api/conversations/{conversation_id}")
+    async def get_conversation(conversation_id: str, request: Request):
+        from app import enterprise
+
+        owner = _employee(request)
+        item = enterprise.conversation(owner, conversation_id)
+        if not item:
+            raise HTTPException(status_code=404, detail="Conversation not found.")
+        return {**item, "messages": enterprise.messages(owner, conversation_id)}
+
+    @app.patch("/api/conversations/{conversation_id}")
+    async def rename_conversation(conversation_id: str, payload: RenameRequest, request: Request):
+        from app import enterprise
+
+        if not enterprise.rename(_employee(request, csrf=True), conversation_id, payload.title):
+            raise HTTPException(status_code=404, detail="Conversation not found.")
+        return {"ok": True}
+
+    @app.delete("/api/conversations/{conversation_id}")
+    async def delete_conversation(conversation_id: str, request: Request):
+        from app import enterprise
+
+        if not enterprise.delete(_employee(request, csrf=True), conversation_id):
+            raise HTTPException(status_code=404, detail="Conversation not found.")
+        return {"ok": True}
+
+    @app.get("/api/tickets")
+    async def my_tickets(request: Request):
+        from app import enterprise
+
+        return enterprise.tickets(_employee(request))
+
+    @app.get("/api/tickets/{ticket_id}")
+    async def my_ticket(ticket_id: str, request: Request):
+        from app import enterprise
+
+        item = enterprise.ticket(_employee(request), ticket_id)
+        if not item:
+            raise HTTPException(status_code=404, detail="Ticket not found.")
+        return item
+
     @app.post("/api/demo/session", response_model=DemoSessionResponse)
     async def demo_session(request: DemoSessionRequest) -> DemoSessionResponse:
+        if get_settings().auth_mode == "employee":
+            raise HTTPException(status_code=404, detail="Demo sessions are disabled.")
         try:
             session = service.store.create(request.employee_id)
         except ValueError as exc:
@@ -300,6 +437,8 @@ def create_app(
 
     @app.get("/api/demo/session/{session_id}", response_model=DemoSessionResponse)
     async def get_demo_session(session_id: str) -> DemoSessionResponse:
+        if get_settings().auth_mode == "employee":
+            raise HTTPException(status_code=404, detail="Demo sessions are disabled.")
         try:
             session = service.store.get(session_id)
         except KeyError:
@@ -307,11 +446,19 @@ def create_app(
         return DemoSessionResponse(session_id=session.session_id, employee_id=session.employee_id)
 
     @app.post("/api/chat", response_model=ChatResponse)
-    async def chat(request: ChatRequest) -> ChatResponse:
-        return await service.chat(request)
+    async def chat(request: ChatRequest, http_request: Request) -> ChatResponse:
+        owner = _employee(http_request, csrf=True) if get_settings().auth_mode == "employee" else None
+        return await service.chat(request, authenticated_employee_id=owner)
 
     @app.get("/api/citations/{session_id}")
-    async def citations_for_session(session_id: str) -> dict:
+    async def citations_for_session(session_id: str, request: Request) -> dict:
+        if get_settings().auth_mode == "employee":
+            from app import enterprise
+
+            saved = enterprise.conversation(_employee(request), session_id)
+            if not saved:
+                raise HTTPException(status_code=404, detail="Conversation not found.")
+            return {"session_id": session_id, "citations": saved["citations"]}
         try:
             session = service.store.get(session_id)
         except KeyError:
@@ -319,8 +466,8 @@ def create_app(
         return {"session_id": session_id, "citations": redact_pii(session.citations)}
 
     @app.get("/api/citations")
-    async def citations_by_query(session_id: str) -> dict:
-        return await citations_for_session(session_id)
+    async def citations_by_query(session_id: str, request: Request) -> dict:
+        return await citations_for_session(session_id, request)
 
     # ------------------------------------------------------------------
     # Phase 4: real two-way voice. These endpoints add no agent logic: a
@@ -366,8 +513,10 @@ def create_app(
         return data, file.content_type
 
     @app.get("/api/voice/status")
-    async def voice_status() -> dict:
+    async def voice_status(request: Request) -> dict:
         """Speech availability for the UI. Booleans and names only, no secrets."""
+        if get_settings().auth_mode == "employee":
+            _employee(request)
         try:
             return _voice().status()
         except Exception:
@@ -375,10 +524,13 @@ def create_app(
             return {"enabled": False, "stt": {"available": False}, "tts": {"available": False}}
 
     @app.post("/api/voice/transcribe")
-    async def voice_transcribe(file: UploadFile | None = _AUDIO_UPLOAD):
+    async def voice_transcribe(request: Request, file: UploadFile | None = _AUDIO_UPLOAD):
         """Validate and transcribe uploaded audio. No agent call is made."""
         from app.voice.audio import AudioValidationError
         from app.voice.stt import STTError
+
+        if get_settings().auth_mode == "employee":
+            _employee(request, csrf=True)
 
         try:
             data, content_type = await _read_upload(file)
@@ -395,16 +547,23 @@ def create_app(
             )
 
     @app.post("/api/voice/speak")
-    async def voice_speak(request: SpeakRequest):
+    async def voice_speak(request: SpeakRequest, http_request: Request):
         """Speak already-sanitized text (used for replaying an assistant answer)."""
         from app.voice.tts import TTSError
 
+        if get_settings().auth_mode == "employee":
+            from app import enterprise
+
+            owner = _employee(http_request, csrf=True)
+            if not request.session_id or not enterprise.conversation(owner, request.session_id):
+                raise HTTPException(status_code=404, detail="Conversation not found.")
         if not request.session_id:
             raise HTTPException(status_code=400, detail="A demo session is required for audio playback.")
-        try:
-            service.store.get(request.session_id)
-        except KeyError:
-            raise HTTPException(status_code=404, detail="Demo session not found.") from None
+        if get_settings().auth_mode != "employee":
+            try:
+                service.store.get(request.session_id)
+            except KeyError:
+                raise HTTPException(status_code=404, detail="Demo session not found.") from None
         safe_text = redact_text(request.text)
         try:
             result = await _voice().speak(safe_text, session_id=request.session_id)
@@ -419,15 +578,21 @@ def create_app(
             )
 
     @app.get("/api/voice/audio/{audio_id}")
-    async def voice_audio(audio_id: str, session_id: str | None = None):
+    async def voice_audio(audio_id: str, request: Request, session_id: str | None = None):
         """Playable synthesized reply, held in memory for a short time only."""
         record = _voice().store.get(audio_id)
         if record is None or not session_id or record.session_id != session_id:
             raise HTTPException(status_code=404, detail="Audio not found or expired.")
-        try:
-            service.store.get(session_id)
-        except KeyError:
-            raise HTTPException(status_code=404, detail="Audio not found or expired.") from None
+        if get_settings().auth_mode == "employee":
+            from app import enterprise
+
+            if not enterprise.conversation(_employee(request), session_id):
+                raise HTTPException(status_code=404, detail="Audio not found or expired.")
+        else:
+            try:
+                service.store.get(session_id)
+            except KeyError:
+                raise HTTPException(status_code=404, detail="Audio not found or expired.") from None
         return Response(
             content=record.data,
             media_type=record.media_type,
@@ -436,6 +601,7 @@ def create_app(
 
     @app.post("/api/voice/chat")
     async def voice_chat(
+        request: Request,
         file: UploadFile | None = _AUDIO_UPLOAD,
         session_id: str | None = _SESSION_FORM,
         employee_id: str | None = _EMPLOYEE_FORM,
@@ -445,8 +611,12 @@ def create_app(
         from app.voice.audio import AudioValidationError
         from app.voice.stt import STTError
 
+        owner = _employee(request, csrf=True) if get_settings().auth_mode == "employee" else None
+
         try:
             data, content_type = await _read_upload(file)
+            if owner and employee_id is not None:
+                raise HTTPException(status_code=403, detail="Employee identity is session-bound.")
             if employee_id is not None and not validate_employee_id(employee_id.upper()):
                 # Never accept a caller-supplied identity that is not a valid demo ID.
                 raise HTTPException(status_code=400, detail="Invalid demo employee ID.")
@@ -456,6 +626,7 @@ def create_app(
                 session_id=session_id,
                 employee_id=employee_id.upper() if employee_id else None,
                 speak_reply=bool(speak_reply),
+                authenticated_employee_id=owner,
             )
             # The response has already passed through the graph and API
             # boundaries; redact once more so no path can widen the surface.

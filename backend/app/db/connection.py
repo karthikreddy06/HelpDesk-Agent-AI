@@ -22,4 +22,5 @@ def get_connection(dsn: str | None = None, *, autocommit: bool = True) -> psycop
     ever built from untrusted input.
     """
     dsn = dsn or _get_settings().postgres_dsn
-    return psycopg.connect(dsn, autocommit=autocommit)
+    # Windows may otherwise inherit cp1252, which cannot encode policy Unicode.
+    return psycopg.connect(dsn, autocommit=autocommit, options="-c client_encoding=UTF8")

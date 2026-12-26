@@ -12,6 +12,7 @@ resolver is implemented.
 from __future__ import annotations
 
 import logging
+import os
 from typing import Annotated, Literal
 
 import psycopg
@@ -125,12 +126,21 @@ def _dispatch(name: str, args: dict):
     try:
         settings = get_settings()
         with get_connection() as conn:
-            if settings.is_production:
+            if getattr(settings, "auth_mode", "demo") == "employee":
+                bound = os.environ.get("MCP_BOUND_EMPLOYEE_ID", "")
+                if (settings.mcp_transport != "stdio" or
+                    os.environ.get("MCP_TRUSTED_IDENTITY") != "1" or
+                    not validate_employee_id(bound)):
+                    raise AuthzError("Trusted employee identity is unavailable.")
+                employee_id = bound
+            elif settings.is_production:
                 raise AuthzError(
                     "Production authentication is not configured; refusing demo identity."
                 )
+            else:
+                employee_id = settings.demo_employee_id
             # The only identity source is server configuration + DB role lookup.
-            identity = service.resolve_identity(conn, settings.demo_employee_id)
+            identity = service.resolve_identity(conn, employee_id)
             if name == "get_leave_balance":
                 return service.get_leave_balance(
                     conn, identity, args["target_id"], args.get("leave_type")

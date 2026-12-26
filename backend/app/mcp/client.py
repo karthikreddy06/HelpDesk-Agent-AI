@@ -56,6 +56,8 @@ class MCPClient:
         self.backend_dir = Path(__file__).resolve().parents[2]
 
     def _check_remote_identity(self, employee_id: str) -> None:
+        if self.settings.auth_mode == "employee" and self.settings.mcp_transport != "stdio":
+            raise MCPClientError("Authenticated MCP requires trusted stdio transport.")
         if self.settings.mcp_transport != "stdio" and employee_id != self.settings.demo_employee_id:
             raise MCPClientError(
                 "The remote MCP server is bound to a different demo identity."
@@ -76,6 +78,9 @@ class MCPClient:
                 "POSTGRES_DSN": self.settings.postgres_dsn,
                 "APP_ENV": self.settings.app_env,
                 "DEMO_EMPLOYEE_ID": employee_id,
+                "AUTH_MODE": self.settings.auth_mode,
+                "MCP_TRUSTED_IDENTITY": "1" if self.settings.auth_mode == "employee" else "0",
+                "MCP_BOUND_EMPLOYEE_ID": employee_id if self.settings.auth_mode == "employee" else "",
                 "MCP_TRANSPORT": "stdio",
                 "LOG_LEVEL": "WARNING",
             }

@@ -4,22 +4,29 @@ import userEvent from '@testing-library/user-event'
 import App from './App'
 import { validateAudio } from './api'
 
-const session = { session_id: 'session-1', employee_id: 'E102', demo: true, warning: 'Demo only' }
+const session = { conversation_id: 'session-1', employee_id: 'E102', title: 'New conversation' }
 const baseAnswer = { session_id: 'session-1', employee_id: 'E102', answer: '24 days of annual leave.', citations: [], status: 'completed', refusal: null, pending_ticket: null, awaiting_confirmation: false, error: null, intent: 'policy' }
 let chatAnswers: Record<string, unknown>[]
 let requests: { path: string; init?: RequestInit }[]
 let chatError = false
+let authenticated = true
 
 function response(body: unknown, status = 200) { return { ok: status < 400, status, json: async () => body, blob: async () => new Blob(['RIFF'], { type: 'audio/wav' }) } as Response }
 beforeEach(() => {
   chatAnswers = []
   requests = []
   chatError = false
+  authenticated = true
   vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
     requests.push({ path: String(path), init })
     if (String(path) === '/api/health') return response({ status: 'ok' })
     if (String(path) === '/api/ready') return response({ ready: true, checks: { qdrant: true, mcp: true } })
     if (String(path) === '/api/voice/status') return response({ enabled: true, stt: { available: true, max_bytes: 5_000_000, max_seconds: 60 }, tts: { available: true } })
+    if (String(path) === '/api/auth/me') return authenticated ? response({ employee: { employee_id: 'E102', full_name: 'Arjun Mehta', email: 'arjun@northwind.example', role: 'employee', department: 'Engineering' }, csrf_token: 'test-csrf' }) : response({ detail: 'Authentication required' }, 401)
+    if (String(path) === '/api/auth/login') { authenticated = true; return response({ employee: { employee_id: 'E102', full_name: 'Arjun Mehta', email: 'arjun@northwind.example', role: 'employee', department: 'Engineering' }, csrf_token: 'test-csrf' }) }
+    if (String(path) === '/api/auth/logout') { authenticated = false; return response({ ok: true }) }
+    if (String(path) === '/api/conversations' && init?.method === 'POST') return response(session)
+    if (String(path) === '/api/conversations') return response([])
     if (String(path) === '/api/demo/session') return response(session)
     if (String(path).startsWith('/api/demo/session/')) return response(session)
     if (String(path) === '/api/chat') return chatError ? response({ detail: 'Service unavailable' }, 503) : response(chatAnswers.shift() ?? baseAnswer)
@@ -31,15 +38,31 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.clearAllMocks() })
 
-async function ready() { render(<App />); await screen.findByText('Employee E102') }
+async function ready() { render(<App />); await screen.findByText('E102 · Engineering'); await screen.findByText('Services ready'); await waitFor(() => expect(requests.some(x => x.path === '/api/conversations' && x.init?.method === 'POST')).toBe(true)) }
 
 describe('helpdesk frontend', () => {
-  it('starts a server-bound demo session and reports actual service status', async () => {
+  it('protects the workspace and signs in an employee', async () => {
+    authenticated = false
+    render(<App />)
+    await screen.findByRole('button', { name: 'Sign in' })
+    expect(screen.queryByText('AI Helpdesk')).not.toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Employee ID or work email'), 'E102')
+    await userEvent.type(screen.getByLabelText('Password'), 'TestPassword!')
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByText('E102 · Engineering')).toBeInTheDocument()
+  })
+  it('logs out and hides employee data', async () => {
+    await ready()
+    await userEvent.click(screen.getByRole('button', { name: 'Logout' }))
+    expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument()
+    expect(screen.queryByText('E102 · Engineering')).not.toBeInTheDocument()
+  })
+  it('restores employee session and reports actual service status', async () => {
     await ready()
     expect(screen.getByText('Services ready')).toBeInTheDocument()
     expect(screen.getByText('Voice ready')).toBeInTheDocument()
-    expect(screen.getByText(/not production authentication/i)).toBeInTheDocument()
-    expect(requests.find(x => x.path === '/api/demo/session')?.init?.body).toBe('{}')
+    expect(screen.getByText('E102 · Engineering')).toBeInTheDocument()
+    expect(requests.some(x => x.path === '/api/conversations' && !x.init?.method)).toBe(true)
   })
   it('sends text in the current session without an employee override and renders citations', async () => {
     chatAnswers.push({ ...baseAnswer, citations: [{ document_id: 'POL-HR-001', section_title: 'Annual leave', citation_id: 'POL-HR-001#annual#0', excerpt: '24 days' }] })
@@ -71,7 +94,7 @@ describe('helpdesk frontend', () => {
     expect(screen.queryByRole('region', { name: 'Ticket preview' })).not.toBeInTheDocument()
     const calls = requests.filter(x => x.path === '/api/chat')
     expect(JSON.parse(String(calls[1].init?.body))).toEqual({ session_id: 'session-1', message: 'yes', confirmed: true })
-    expect(requests.some(x => /ticket/.test(x.path))).toBe(false)
+    expect(requests.some(x => x.path === '/api/tickets')).toBe(false)
   })
   it('resets the conversation and starts a fresh session', async () => {
     await ready()
@@ -79,7 +102,7 @@ describe('helpdesk frontend', () => {
     await screen.findByText('24 days of annual leave.')
     await userEvent.click(screen.getByRole('button', { name: 'New conversation' }))
     await waitFor(() => expect(screen.queryByText('24 days of annual leave.')).not.toBeInTheDocument())
-    expect(requests.filter(x => x.path === '/api/demo/session')).toHaveLength(2)
+    expect(requests.filter(x => x.path === '/api/conversations' && x.init?.method === 'POST')).toHaveLength(2)
   })
   it('validates audio uploads before sending', async () => {
     await ready()

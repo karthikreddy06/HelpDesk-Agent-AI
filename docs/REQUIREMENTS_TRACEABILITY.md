@@ -259,3 +259,15 @@ exists. The [demo script](LOOM_DEMO_SCRIPT.md) and [application text](SUBMISSION
 the owner must decide reviewer access or visibility and add a real Loom URL before submitting.
 The Phase 6 full-suite result predates the narrow voice optimization; only its affected 36-test
 voice module was rerun afterward.
+# Enterprise upgrade status (26 December 2026)
+
+| Requirement | Current evidence |
+|---|---|
+| Employee authentication | Argon2id, hashed opaque PostgreSQL session, HttpOnly cookie, CSRF, logout, expiration, generic errors, local demo rate limit; `test_enterprise_upgrade.py` and live login check. |
+| Identity isolation | Cookie-derived employee ID; owner-filtered conversation, citation, ticket routes; MCP stdio binding and existing database authorization; real E102/E105 test. |
+| Persistent conversations | PostgreSQL conversations/messages, create/open/rename/delete; restored after login in browser. |
+| Profile and My Tickets | Backend sourced from employees/departments and tickets; live API 200; confirmed ticket appeared as one new row. |
+| Grounded answers and security | Existing RAG/MCP/guardrails; 10 fresh authenticated requests in `AUTHENTICATED_QA.md`; no-information citation regression fixed and affected question refused. |
+| Two-way voice | Real audio fixture through Whisper, agent, Piper; playable response fetched. Physical microphone on upgraded UI remains a manual recording check. |
+| Docker runtime | Compose configuration validates; local Docker Engine unavailable, so runtime is unverified. |
+| Submission | Private repo, source ZIP and Loom link must be verified in the final checklist. |

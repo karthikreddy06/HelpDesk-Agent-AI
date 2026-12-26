@@ -35,6 +35,8 @@ services:
       db:
         condition: service_healthy
     environment:
+      APP_ENV: ${APP_ENV:-development}
+      AUTH_MODE: ${AUTH_MODE:-employee}
       POSTGRES_SUPER_DSN: "postgresql://postgres:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-helpdesk}"
       HELPDESK_APP_PASSWORD: ${HELPDESK_APP_PASSWORD:?Set HELPDESK_APP_PASSWORD in .env}
       HELPDESK_RO_PASSWORD: ${HELPDESK_RO_PASSWORD:?Set HELPDESK_RO_PASSWORD in .env}
@@ -66,30 +68,6 @@ services:
     volumes:
       - model_cache:/models
     command: ["python", "-m", "scripts.download_voice_models"]
-
-  mcp:
-    build: .
-    depends_on:
-      init-db:
-        condition: service_completed_successfully
-    environment:
-      APP_ENV: ${APP_ENV:-development}
-      POSTGRES_DSN: "postgresql://helpdesk_app:${HELPDESK_APP_PASSWORD:?Set HELPDESK_APP_PASSWORD in .env}@db:5432/${POSTGRES_DB:-helpdesk}"
-      DEMO_EMPLOYEE_ID: ${DEMO_EMPLOYEE_ID:-E102}
-      MCP_TRANSPORT: sse
-      MCP_HOST: 0.0.0.0
-      MCP_PORT: 8001
-      LOG_LEVEL: ${LOG_LEVEL:-INFO}
-    command: ["python", "-m", "app.mcp.server"]
-    ports:
-      - "8001:8001"
-    healthcheck:
-      test: ["CMD", "python", "-c", "import socket; s=socket.create_connection(('127.0.0.1',8001),2); s.close()"]
-      interval: 5s
-      timeout: 3s
-      retries: 12
-      start_period: 5s
-    restart: unless-stopped
 
   ollama:
     image: ollama/ollama:0.40.25
@@ -124,22 +102,22 @@ services:
   api:
     build: .
     depends_on:
+      init-db:
+        condition: service_completed_successfully
       ingest:
         condition: service_completed_successfully
-      mcp:
-        condition: service_healthy
       ollama-pull:
         condition: service_completed_successfully
       voice-models:
         condition: service_completed_successfully
     environment:
       APP_ENV: ${APP_ENV:-development}
+      AUTH_MODE: ${AUTH_MODE:-employee}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       POSTGRES_DSN: "postgresql://helpdesk_app:${HELPDESK_APP_PASSWORD:?Set HELPDESK_APP_PASSWORD in .env}@db:5432/${POSTGRES_DB:-helpdesk}"
       DEMO_EMPLOYEE_ID: ${DEMO_EMPLOYEE_ID:-E102}
       DEMO_ALLOWED_EMPLOYEE_IDS: ${DEMO_ALLOWED_EMPLOYEE_IDS:-E102}
-      MCP_TRANSPORT: sse
-      MCP_URL: http://mcp:8001/sse
+      MCP_TRANSPORT: stdio
       MCP_TIMEOUT: ${MCP_TIMEOUT:-20}
       QDRANT_URL: http://qdrant:6333
       QDRANT_COLLECTION: ${QDRANT_COLLECTION:-northwind_policies}
@@ -151,7 +129,7 @@ services:
       LLM_PROVIDER: ${LLM_PROVIDER:-groq}
       LLM_FALLBACK_ENABLED: ${LLM_FALLBACK_ENABLED:-true}
       GROQ_API_KEY: ${GROQ_API_KEY:-}
-      GROQ_MODEL: ${GROQ_MODEL:-llama-3.1-8b-instant}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-20b}
       OLLAMA_BASE_URL: http://ollama:11434
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
       LLM_TIMEOUT: ${LLM_TIMEOUT:-20}

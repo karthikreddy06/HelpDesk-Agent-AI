@@ -167,3 +167,31 @@ Redaction runs on the **spoken** output too, so TTS never voices PII.
 - DB/MCP/Qdrant unavailable → endpoint returns structured error + UI `ErrorState`; the agent does not
   crash the process.
 - Voice decode failure → returns error; user can retry with text.
+# Enterprise authentication and isolation addendum (26 December 2026)
+
+The normal application path uses employee credentials tied to the seeded employee table.
+Argon2id hashes are never returned through API or MCP. Login errors are generic and attempts
+are limited per process/IP/identifier. The browser receives an eight-hour opaque, HttpOnly,
+SameSite=Lax cookie; PostgreSQL stores only its SHA-256 hash and expiry. Logout revokes it.
+Mutating routes require a session-derived CSRF token. HTTPS deployments set Secure cookies.
+The frontend clears workspace state on logout and on an expired session response.
+
+All conversation, citation, profile, ticket, text, and voice access is derived from the cookie
+session. Owner filters are in parameterized SQL; guessed conversation IDs and ticket IDs cannot
+cross the employee boundary. The private stdio MCP child receives only the backend-bound employee
+ID and required DB environment. Remote MCP is blocked in employee mode. The MCP server validates
+the trusted stdio binding and then re-resolves role and owner from PostgreSQL. The LLM never
+chooses its identity. Ticket confirmation remains conversation-bound and database idempotent.
+The demo session selector is disabled in employee mode, and synthetic `is_demo` passwords are
+refused in production.
+
+The frontend renders Markdown through ReactMarkdown without raw HTML support. Existing retrieval
+screening, prompt-injection defenses, PII redaction, citation validation, and safe error shaping
+remain in place. The new refusal guard prevents an explicit no-information answer from carrying
+an unrelated policy citation.
+
+Limits: this is a focused implementation review, not an independent penetration test. A
+multi-instance deployment needs a shared rate limiter. CSRF login protection relies on SameSite
+cookie behavior and same-origin deployment. Production requires HTTPS, real credential
+provisioning/rotation/recovery, secure hosting, and a UTF-8 database. Raw microphone recordings
+are not persisted; response audio remains bounded and expiring in memory. Logs must stay private.

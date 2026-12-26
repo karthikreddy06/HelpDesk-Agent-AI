@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     )
 
     app_env: str = "development"
+    auth_mode: str = "demo"
     log_level: str = "INFO"
 
     # Phase 1: least-privilege database and server-bound demo identity.

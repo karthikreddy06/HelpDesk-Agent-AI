@@ -121,6 +121,7 @@ def init_database(
     """
     with get_connection(dsn, autocommit=False) as conn:
         _run_file(conn, _SCHEMA)
+        _run_file(conn, Path(__file__).with_name("enterprise.sql"))
         if seed:
             _run_file(conn, _SEED)
         _run_file(conn, _ROLES)

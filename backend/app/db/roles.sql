@@ -30,3 +30,6 @@ GRANT SELECT ON departments, employees, leave_balances, leave_requests,
     TO helpdesk_ro, helpdesk_app;
 
 GRANT INSERT, UPDATE ON tickets TO helpdesk_app;
+GRANT SELECT ON employee_credentials TO helpdesk_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON auth_sessions, conversations, conversation_messages TO helpdesk_app;
+GRANT USAGE, SELECT ON SEQUENCE conversation_messages_message_id_seq TO helpdesk_app;
